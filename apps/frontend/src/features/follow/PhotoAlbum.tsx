@@ -64,7 +64,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
   return (
     <div
       ref={frame}
-      className="relative grid aspect-[3/2] max-h-[72svh] w-full place-items-center overflow-hidden rounded-2xl bg-surface-inset text-sm text-muted lg:min-h-72"
+      className="relative grid aspect-[3/2] max-h-[72svh] w-full place-items-center overflow-hidden text-sm text-muted lg:min-h-72"
     >
       {/* The feed owns the protected URL and its lifetime, even in fullscreen. */}
       {selected &&
@@ -80,7 +80,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
           type="button"
           aria-label={t("follow.openPhoto", { title: item.title || item.caption })}
           aria-haspopup="dialog"
-          className="absolute inset-0 grid cursor-zoom-in place-items-center rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand"
+          className="absolute inset-0 grid cursor-zoom-in place-items-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand"
           onClick={() => viewer.open(item.id)}
         >
           {url ? (
@@ -98,7 +98,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
         <p>{t("common.loading")}</p>
       ) : (
         <video
-          className="absolute inset-0 size-full object-contain"
+          className="absolute inset-0 size-full rounded-2xl bg-surface-inset object-contain"
           src={url}
           playsInline
           controls
