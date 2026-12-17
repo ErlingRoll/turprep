@@ -5,6 +5,7 @@ import { formatDate } from "../../lib/date-format"
 import { getDateLocale } from "../../i18n"
 import { DayChevron } from "../trips/MobileDayPager"
 import { PhotoAlbum } from "./PhotoAlbum"
+import { PhotoViewer } from "./PhotoViewer"
 import type { PhotoProps } from "./PhotoComments"
 
 type FollowerFeedProps = Omit<PhotoProps, "item"> & {
@@ -22,51 +23,59 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
   const clock = (value: string) => timeFormat.format(new Date("2000-01-01T" + value + ":00Z"))
 
   if (!days.length) return <p className="text-muted">{t("follow.empty")}</p>
+  const feedDays = [...days].reverse()
   return (
     <>
       <FollowerDayNav days={days} />
-      <div className="grid gap-6">
-        {[...days].reverse().map((day) => (
-          <div key={day.date} className="min-w-0 last:min-h-[calc(100dvh-10rem)]">
-            <article
-              id={dayId(day.date)}
-              className="min-w-0 scroll-mt-20 rounded-3xl border border-border-card bg-surface p-4 shadow-card sm:p-7"
-            >
-              <time className="text-sm font-bold text-gold-text" dateTime={day.date}>
-                {formatDate(day.date)}
-              </time>
-              {day.title && (
-                <h2 className="mt-1 font-['DM_Serif_Display'] text-3xl text-brand [overflow-wrap:anywhere]">
-                  {day.title}
-                </h2>
-              )}
-              <ul className="mt-3 grid gap-2">
-                {day.activities.map((a, i) => (
-                  <li key={i} className="flex flex-wrap gap-x-4 gap-y-1">
-                    <span className="min-w-24 text-sm font-medium tabular-nums text-muted">
-                      {a.allDay
-                        ? t("follow.allDay")
-                        : [a.startTime, a.endTime]
-                            .filter((v): v is string => !!v)
-                            .map(clock)
-                            .join(" – ")}
-                    </span>
-                    <span className="font-semibold [overflow-wrap:anywhere]">
-                      {a.title || t("tripDetails.untitledItem")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {day.media.length > 0 && (
-                <PhotoAlbum {...albumProps} media={day.media} title={day.albumTitle ?? "Fotofix"} />
-              )}
-            </article>
-          </div>
-        ))}
-      </div>
+      <PhotoViewer days={feedDays}>
+        <div className="grid gap-6">
+          {feedDays.map((day) => (
+            <div key={day.date} className="min-w-0 last:min-h-[calc(100dvh-10rem)]">
+              <article
+                id={dayId(day.date)}
+                className="min-w-0 scroll-mt-20 rounded-3xl border border-border-card bg-surface p-4 shadow-card sm:p-7"
+              >
+                <time className="text-sm font-bold text-gold-text" dateTime={day.date}>
+                  {formatDate(day.date)}
+                </time>
+                {day.title && (
+                  <h2 className="mt-1 font-['DM_Serif_Display'] text-3xl text-brand [overflow-wrap:anywhere]">
+                    {day.title}
+                  </h2>
+                )}
+                <ul className="mt-3 grid gap-2">
+                  {day.activities.map((a, i) => (
+                    <li key={i} className="flex flex-wrap gap-x-4 gap-y-1">
+                      <span className="min-w-24 text-sm font-medium tabular-nums text-muted">
+                        {a.allDay
+                          ? t("follow.allDay")
+                          : [a.startTime, a.endTime]
+                              .filter((v): v is string => !!v)
+                              .map(clock)
+                              .join(" – ")}
+                      </span>
+                      <span className="font-semibold [overflow-wrap:anywhere]">
+                        {a.title || t("tripDetails.untitledItem")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {day.media.length > 0 && (
+                  <PhotoAlbum
+                    {...albumProps}
+                    media={day.media}
+                    title={day.albumTitle ?? "Fotofix"}
+                  />
+                )}
+              </article>
+            </div>
+          ))}
+        </div>
+      </PhotoViewer>
     </>
   )
 }
+
 function dayId(date: string) {
   return "follow-day-" + date
 }
