@@ -125,7 +125,9 @@ comment threads. Hiding it keeps them.
 Apply `20260808010500_trip_followers.sql` to create the owner-managed tables,
 the private `trip-albums` Storage bucket and the password-checked follower
 function. Apply `20260808010600_follower_passwords_and_defaults.sql` next for custom
-passwords and default visibility. The backend uses the existing publishable key for guest requests.
+passwords and default visibility. Then apply `20260808010700_follower_photo_downloads.sql`
+to allow the exact-key metadata check that precedes a private photo download.
+The backend uses the existing publishable key for guest requests.
 It proxies media by ID, with exact-key downloads restricted to published files.
 No service key is required. Removing a password blocks subsequent API requests.
 Anyone who has already downloaded media can retain a copy. The feed refreshes
