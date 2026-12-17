@@ -4,7 +4,9 @@ import {
   CreateFollowPasswordSchema,
   DateOnlySchema,
   FollowPasswordSchema,
+  FollowResponseSchema,
   FollowSettingsSchema,
+  FollowTokenSchema,
   FollowTripSchema,
   FollowVisibilitySchema,
   PhotoCommentInputSchema,
@@ -116,6 +118,16 @@ export function registerFollowRoutes(
   app.use("/api/follow/:tripId", guest)
   guest.use((req, res, next) => {
     res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" })
+    res.vary("X-Trip-Password").vary("X-Trip-Token")
+    if (!z.uuid().safeParse(req.params.tripId).success) return void res.sendStatus(403)
+    const token = req.header("X-Trip-Token")
+    if (token !== undefined) {
+      const parsed = FollowTokenSchema.safeParse(token)
+      if (!parsed.success || req.header("X-Trip-Password") !== undefined)
+        return void res.sendStatus(403)
+      res.locals.credential = { token: parsed.data }
+      return next()
+    }
     // The browser percent-encodes UTF-8 for this ASCII header. Old hex passwords pass through.
     let decoded: string
     try {
@@ -124,20 +136,20 @@ export function registerFollowRoutes(
       return void res.sendStatus(403)
     }
     const password = FollowPasswordSchema.safeParse(decoded)
-    if (!password.success || !z.uuid().safeParse(req.params.tripId).success)
-      return void res.sendStatus(403)
-    res.locals.password = password.data
+    if (!password.success) return void res.sendStatus(403)
+    res.locals.credential = password.data
     next()
   })
   guest.get<Record<string, string>>("/", async (req, res) => {
-    const data = await repository.read(req.params.tripId, res.locals.password)
+    const data = await repository.read(req.params.tripId, res.locals.credential)
     if (!data) return void res.sendStatus(403)
-    res.json(FollowTripSchema.parse(data))
+    const schema = typeof res.locals.credential === "string" ? FollowResponseSchema : FollowTripSchema
+    res.json(schema.parse(data))
   })
   guest.get<Record<string, string>>("/media/:id", async (req, res) => {
     const { tripId, id } = req.params
     if (!z.uuid().safeParse(id).success) return void res.sendStatus(400)
-    const key = await repository.read(tripId, res.locals.password, id)
+    const key = await repository.read(tripId, res.locals.credential, id)
     if (!key) return void res.sendStatus(403)
     const path = z
       .string()
@@ -154,7 +166,7 @@ export function registerFollowRoutes(
     const { tripId, id } = req.params
     const input = PhotoCommentInputSchema.safeParse(req.body)
     if (!input.success || !z.uuid().safeParse(id).success) return void res.sendStatus(400)
-    const data = await repository.read(tripId, res.locals.password, id, input.data)
+    const data = await repository.read(tripId, res.locals.credential, id, input.data)
     if (!data) return void res.sendStatus(403)
     res.status(201).json(PhotoCommentSchema.parse(data))
   })

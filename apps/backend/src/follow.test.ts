@@ -141,6 +141,55 @@ test("a password must be provided outside the URL and revocation gates reads and
     .expect(401)
 })
 
+test("remembered access is checked on the requested trip for feeds, media and comments", async () => {
+  const token = randomUUID()
+  const tokenHeader = "X-Trip-Token"
+  const other = "/api/follow/" + randomUUID()
+  let revoked = false
+  const client = api({
+    read: async (id, credential, photo, comment) => {
+      if (id !== tripId || revoked) return null
+      if (typeof credential === "string") {
+        return credential === password ? { name: "Tur", days: [], followToken: token } : null
+      }
+      if (credential.token !== token) return null
+      if (!photo) return { name: "Tur", days: [], followToken: token }
+      assert.equal(photo, photoId)
+      return comment
+        ? { ...comment, id: randomUUID(), createdAt: new Date().toISOString() }
+        : tripId + "/" + photoId + ".jpg"
+    },
+    download: async () => new Blob(["image"]),
+  })
+  const first = await client.get(guest).set(header, password).expect(200)
+  assert.equal(first.body.followToken, token)
+  await client.get(guest).set(header, "wrong").expect(403)
+  await client.get(other).set(tokenHeader, token).expect(403)
+  await client.get(guest).set(tokenHeader, randomUUID()).expect(403)
+  await client
+    .get(guest)
+    .set(tokenHeader, token)
+    .expect("Vary", /X-Trip-Token/)
+    .expect("Vary", /X-Trip-Password/)
+    .expect(200, { name: "Tur", days: [] })
+  const getMedia = () => client.get(media).set(tokenHeader, token)
+  const post = () => client.post(media + "/comments").set(tokenHeader, token)
+    .send({ username: "Eva", message: "Hei" })
+  await getMedia().expect(200)
+  await post().expect(201)
+  revoked = true
+  await client.get(guest).set(tokenHeader, token).expect(403)
+  await getMedia().expect(403)
+  await post().expect(403)
+})
+
+test("follower tokens must be valid, unambiguous and outside the URL", async () => {
+  const client = api({ read: async () => assert.fail("invalid credential reached repository") })
+  await client.get(guest + "?token=" + randomUUID()).expect(403)
+  await client.get(guest).set("X-Trip-Token", "invalid").expect(403)
+  await client.get(guest).set("X-Trip-Token", randomUUID()).set(header, password).expect(403)
+})
+
 test("an untitled activity does not prevent followers from opening a trip", async () => {
   const activity = { title: null, startTime: null, endTime: null, allDay: true }
   const client = api({
@@ -177,7 +226,16 @@ test("the guest response strips planner secrets and media storage paths", async 
             title: "Fjord",
             notes: "private",
             activities: [
-              { title: "Hike", startTime: "12:30", endTime: null, allDay: false, price: "private" },
+              {
+                title: "Hike",
+                startTime: "12:30",
+                endTime: null,
+                allDay: false,
+                price: "private",
+                placeAddress: "private",
+                location: { latitude: 60.4, longitude: 5.32, placeId: "private" },
+              },
+              { title: "Walk", startTime: null, endTime: null, allDay: false, location: null },
             ],
             albumTitle: "Fotofix",
             media: [
@@ -202,6 +260,10 @@ test("the guest response strips planner secrets and media storage paths", async 
     .expect("Cache-Control", /no-store/)
     .expect(200)
   assert.equal(res.body.days[0].activities[0].startTime, "12:30")
+  assert.deepEqual(res.body.days[0].activities.map((a: { location: unknown }) => a.location), [
+    { latitude: 60.4, longitude: 5.32 },
+    null,
+  ])
   assert(!res.text.includes("private") && !res.text.includes(password))
 })
 

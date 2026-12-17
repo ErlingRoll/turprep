@@ -6,6 +6,7 @@ import { getDateLocale } from "../../i18n"
 import { DayChevron } from "../trips/MobileDayPager"
 import { PhotoAlbum } from "./PhotoAlbum"
 import { PhotoViewer } from "./PhotoViewer"
+import { dayId, goToDay } from "./follow-day"
 import type { PhotoProps } from "./PhotoComments"
 
 type FollowerFeedProps = Omit<PhotoProps, "item"> & {
@@ -33,6 +34,7 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
             <div key={day.date} className="min-w-0 last:min-h-[calc(100dvh-10rem)]">
               <article
                 id={dayId(day.date)}
+                tabIndex={-1}
                 className="min-w-0 scroll-mt-20 rounded-3xl border border-border-card bg-surface p-4 shadow-card sm:p-7"
               >
                 <time className="text-sm font-bold text-gold-text" dateTime={day.date}>
@@ -76,10 +78,6 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
   )
 }
 
-function dayId(date: string) {
-  return "follow-day-" + date
-}
-
 function FollowerDayNav({ days }: { days: FollowTrip["days"] }) {
   const { t } = useTranslation()
   const [date, setDate] = useState(days.at(-1)?.date)
@@ -106,10 +104,6 @@ function FollowerDayNav({ days }: { days: FollowTrip["days"] }) {
     }
   }, [days])
 
-  function goTo(value: string) {
-    document.getElementById(dayId(value))?.scrollIntoView({ block: "start" })
-  }
-
   if (index < 0) return null
   const arrow =
     "grid size-11 shrink-0 place-items-center rounded-xl text-on-surface hover:enabled:bg-surface-muted disabled:opacity-30"
@@ -124,7 +118,7 @@ function FollowerDayNav({ days }: { days: FollowTrip["days"] }) {
           className={arrow}
           disabled={index === 0}
           aria-label={t("travelMode.previousDay")}
-          onClick={() => goTo(days[index - 1].date)}
+          onClick={() => goToDay(days[index - 1].date)}
         >
           <DayChevron direction="previous" />
         </button>
@@ -132,7 +126,7 @@ function FollowerDayNav({ days }: { days: FollowTrip["days"] }) {
           className="min-w-0 cursor-pointer rounded-xl bg-surface px-2 py-2 text-center text-sm font-semibold text-brand hover:bg-surface-muted"
           aria-label={t("tripDetails.dayNavigator")}
           value={date}
-          onChange={(event) => goTo(event.target.value)}
+          onChange={(event) => goToDay(event.target.value)}
         >
           {days.map((day) => (
             <option key={day.date} value={day.date}>
@@ -145,7 +139,7 @@ function FollowerDayNav({ days }: { days: FollowTrip["days"] }) {
           className={arrow}
           disabled={index === days.length - 1}
           aria-label={t("travelMode.nextDay")}
-          onClick={() => goTo(days[index + 1].date)}
+          onClick={() => goToDay(days[index + 1].date)}
         >
           <DayChevron direction="next" />
         </button>

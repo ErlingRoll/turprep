@@ -1,5 +1,10 @@
 export const nbFollow = {
   heading: "Følg reisen",
+  overview: "Reiseoversikt",
+  feed: "Bildestrøm",
+  itinerary: "Dag for dag",
+  route: "Omtrentlig rute mellom aktivitetene",
+  stop: "Omtrentlig plassering",
   description:
     "Alle med lenken og et passord kan se publiserte dager og kommentere bilder uten å logge inn. De kan ikke redigere reisen.",
   copy: "Kopier",
@@ -18,7 +23,7 @@ export const nbFollow = {
     "Passord vises i klartekst her. Det er forskjell på store og små bokstaver. Bruk et eget passord for reisen.",
   days: "Dager og album",
   dayInfo:
-    "Alle dager er publisert som standard. Følgere ser reisens navn, datoer, dagstitler og aktiviteter med klokkeslett, også når du gjør endringer. Du kan skjule enkeltdager. Album publiseres separat.",
+    "Alle dager er publisert som standard. Følgere ser reisens navn, datoer, dagstitler og aktiviteter med klokkeslett og omtrentlig plassering på kartet. Endringer vises fortløpende. Du kan skjule enkeltdager. Album publiseres separat.",
   publish: "Publiser dag",
   hide: "Skjul dag og album",
   published: "Publisert",
@@ -39,6 +44,9 @@ export const nbFollow = {
   badFile: "Kunne ikke lese albumet. Sjekk filstørrelsen og bruk en ZIP-fil fra Fotofix.",
   failed: "Noe gikk galt. Prøv igjen.",
   password: "Passord",
+  rememberTrip: "Husk reisen i denne nettleseren",
+  rememberFailed: "Reisen er åpen, men tilgangen kunne ikke lagres til neste gang.",
+  forget: "Glem reisen",
   enter: "Åpne reisen",
   prompt: "Skriv inn passordet du fikk sammen med lenken.",
   denied: "Passordet er feil eller tilgangen er fjernet.",
@@ -65,6 +73,11 @@ export const nbFollow = {
 }
 export const enFollow: typeof nbFollow = {
   heading: "Follow the trip",
+  overview: "Trip overview",
+  feed: "Photo feed",
+  itinerary: "Day by day",
+  route: "Approximate route between activities",
+  stop: "Approximate location",
   description:
     "Anyone with the link and a password can view published days and comment on photos without signing in. They cannot edit the trip.",
   copy: "Copy",
@@ -83,7 +96,7 @@ export const enFollow: typeof nbFollow = {
     "Passwords are case-sensitive and shown here in plain text. Use a password unique to this trip.",
   days: "Days and albums",
   dayInfo:
-    "All days are published by default. Followers see the trip name, dates, day titles, activities and times, including later changes. You can hide individual days. Albums are published separately.",
+    "All days are published by default. Followers see the trip name, dates, day titles, activities, times and approximate activity locations on the map, including later changes. You can hide individual days. Albums are published separately.",
   publish: "Publish day",
   hide: "Hide day and album",
   published: "Published",
@@ -104,6 +117,9 @@ export const enFollow: typeof nbFollow = {
   badFile: "Could not import this album. Check the size and choose a Fotofix ZIP.",
   failed: "Something went wrong. Try again.",
   password: "Password",
+  rememberTrip: "Remember this trip in this browser",
+  rememberFailed: "The trip is open, but access could not be saved for next time.",
+  forget: "Forget trip",
   enter: "Open trip",
   prompt: "Enter the password you received with this link.",
   denied: "Incorrect password or access has been removed.",

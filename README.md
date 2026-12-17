@@ -108,7 +108,11 @@ In **Reiseinnstillinger → Følg reisen**, the owner can copy the trip's
 Custom passwords are case-sensitive and accept 1–64 characters. Leading and trailing
 whitespace is trimmed. Use a different password for each person. Passwords are
 stored in plaintext and visible to the owner. They are separate from Supabase
-accounts. The viewer keeps its password in memory and asks again on reload.
+accounts. **Husk reisen i denne nettleseren** is checked by default. After a
+successful password check, the browser saves a random follower token in local
+storage for this trip only. Anyone using that browser profile can reopen the
+trip. Uncheck the option on shared devices or use **Glem reisen** to clear
+saved access for that trip. The browser does not save the password itself.
 Followers choose an unverified display name or follow anonymously without a
 comment form. They can change that choice in the sticky header. The browser
 remembers the choice and the photo loading preference in local storage.
@@ -118,7 +122,12 @@ before its media has loaded.
 
 All days in the current date range are visible to followers by default, including
 new dates. Followers see the trip name, dates, day titles and planned activity
-titles and times, including later edits. Use **Skjul dag og album** to hide a day.
+titles and times, including later edits. **Reiseoversikt** lists published days in
+calendar order and links to each day in the feed. Its map connects planned activity
+locations in itinerary order with direction arrows. These are approximate stops
+(coordinates rounded to two decimal places in Supabase), not road directions.
+Activities without coordinates, backup suggestions, meals and accommodation do
+not contribute map points. Use **Skjul dag og album** to hide a day and its stops.
 Other planner details stay private.
 Import a Fotofix preview or full-quality ZIP for that date and choose
 **Publiser album** separately. Archives can contain up to 200 photos and videos,
@@ -132,6 +141,12 @@ the private `trip-albums` Storage bucket and the password-checked follower
 function. Apply `20260808010600_follower_passwords_and_defaults.sql` next for custom
 passwords and default visibility. Then apply `20260808010700_follower_photo_downloads.sql`
 to allow the exact-key metadata check that precedes a private photo download.
+Apply `20260808012000_follower_route.sql` to include map points in the existing
+password-checked feed. Until then the overview shows the day list alone.
+Apply `20260808013000_remember_follow_trip.sql` after the route migration and
+before deploying remembered access. Each password has its own follower token.
+Deleting the password revokes the token, even if the same password is added
+again. Each request checks the trip and credential, including media and comments.
 The backend uses the existing publishable key for guest requests.
 It proxies media by ID, with exact-key downloads restricted to published files.
 No service key is required. Removing a password blocks subsequent API requests.

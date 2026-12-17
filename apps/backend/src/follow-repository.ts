@@ -123,13 +123,14 @@ export function createFollowRepository() {
     },
     async read(
       tripId: string,
-      password: string,
+      credential: string | { token: string },
       mediaId?: string,
       comment?: PhotoCommentInput,
     ): Promise<unknown> {
       const { data, error } = await createAnonymousSupabaseClient().rpc("follow_trip", {
         target_trip: tripId,
-        pass: password,
+        pass: typeof credential === "string" ? credential : null,
+        remembered_token: typeof credential === "string" ? undefined : credential.token,
         media: mediaId,
         commenter: comment?.username,
         body: comment?.message,

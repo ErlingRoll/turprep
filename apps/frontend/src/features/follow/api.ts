@@ -1,6 +1,6 @@
 import {
   FollowSettingsSchema,
-  FollowTripSchema,
+  FollowResponseSchema,
   PhotoCommentSchema,
   type PhotoCommentInput,
   type FollowVisibility,
@@ -44,12 +44,14 @@ export function manageFollow(tripId: string, token: string) {
   }
 }
 
-export function followClient(tripId: string, password: string) {
+export function followClient(tripId: string, credential: string | { token: string }) {
   async function request(path: string, body?: PhotoCommentInput, signal?: AbortSignal) {
     const response = await fetch(base + "/api/follow/" + encodeURIComponent(tripId) + path, {
       method: body ? "POST" : "GET",
       headers: {
-        "X-Trip-Password": encodeURIComponent(password),
+        ...(typeof credential === "string"
+          ? { "X-Trip-Password": encodeURIComponent(credential) }
+          : { "X-Trip-Token": credential.token }),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
@@ -60,8 +62,9 @@ export function followClient(tripId: string, password: string) {
     return response
   }
   return {
+    token: typeof credential === "string" ? undefined : credential.token,
     feed: async (signal?: AbortSignal) =>
-      FollowTripSchema.parse(await (await request("", undefined, signal)).json()),
+      FollowResponseSchema.parse(await (await request("", undefined, signal)).json()),
     media: async (id: string, signal: AbortSignal) =>
       (await request("/media/" + id, undefined, signal)).blob(),
     comment: async (id: string, body: PhotoCommentInput) =>

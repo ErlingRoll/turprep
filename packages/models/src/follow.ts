@@ -47,6 +47,7 @@ export const FollowMediaSchema = z.object({
   cover: z.boolean(),
   comments: z.array(PhotoCommentSchema),
 })
+export const FollowTokenSchema = z.uuid()
 export const FollowTripSchema = z.object({
   name: z.string(),
   days: z.array(
@@ -59,12 +60,22 @@ export const FollowTripSchema = z.object({
           startTime: TimeOnlySchema.nullable(),
           endTime: TimeOnlySchema.nullable(),
           allDay: z.boolean(),
+          location: z
+            .object({
+              latitude: z.number().min(-90).max(90),
+              longitude: z.number().min(-180).max(180),
+            })
+            .nullish(),
         }),
       ),
       albumTitle: z.string().nullable(),
       media: z.array(FollowMediaSchema),
     }),
   ),
+})
+
+export const FollowResponseSchema = FollowTripSchema.extend({
+  followToken: FollowTokenSchema.optional(),
 })
 
 export type FollowSettings = z.infer<typeof FollowSettingsSchema>
