@@ -13,15 +13,16 @@ type FollowerViewsProps = {
 
 export function FollowerViews({ days, lazy, onLazyChange, children }: FollowerViewsProps) {
   const { t } = useTranslation()
-  const [overview, setOverview] = useState(false)
-  const [visited, setVisited] = useState(false)
+  const [overview, setOverview] = useState(true)
+  const [albumOpened, setAlbumOpened] = useState(false)
   const feed = useRef<HTMLDivElement>(null)
   const targetDay = useRef<string | null>(null)
 
   function switchView(showOverview: boolean) {
     if (showOverview) {
       feed.current?.querySelectorAll("video").forEach((video) => video.pause())
-      setVisited(true)
+    } else {
+      setAlbumOpened(true)
     }
     setOverview(showOverview)
   }
@@ -37,7 +38,7 @@ export function FollowerViews({ days, lazy, onLazyChange, children }: FollowerVi
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm font-semibold text-brand">
         <div className="grid w-full grid-cols-2 rounded-2xl border border-border-card bg-surface p-1 sm:w-auto">
-          {(["feed", "overview"] as const).map((mode) => (
+          {(["overview", "feed"] as const).map((mode) => (
             <button
               type="button"
               key={mode}
@@ -80,21 +81,21 @@ export function FollowerViews({ days, lazy, onLazyChange, children }: FollowerVi
           </label>
         )}
       </div>
-      {/* Load Maps on demand and retain both the map and downloaded photos across switches. */}
-      {visited && (
-        <div hidden={!overview}>
-          <FollowOverview
-            days={days}
-            onSelect={(date) => {
-              targetDay.current = date
-              setOverview(false)
-            }}
-          />
+      <div hidden={!overview}>
+        <FollowOverview
+          days={days}
+          onSelect={(date) => {
+            targetDay.current = date
+            switchView(false)
+          }}
+        />
+      </div>
+      {/* Defer photo downloads until the first visit, then keep them across switches. */}
+      {albumOpened && (
+        <div ref={feed} hidden={overview}>
+          {children}
         </div>
       )}
-      <div ref={feed} hidden={overview}>
-        {children}
-      </div>
     </>
   )
 }
