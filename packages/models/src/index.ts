@@ -1,3 +1,4 @@
+export * from "./follow.js"
 export {
   ActivitySchema,
   CreateActivityInputSchema,

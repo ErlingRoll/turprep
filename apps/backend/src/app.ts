@@ -73,6 +73,8 @@ import {
   type SharingEmailSender,
 } from "./sharing-email.js"
 import { PRODUCT_NAME } from "./brand.js"
+import { createFollowRepository, type FollowRepository } from "./follow-repository.js"
+import { registerFollowRoutes } from "./follow-routes.js"
 
 type AuthenticatedRequest = Request & {
   accessToken: string
@@ -80,6 +82,7 @@ type AuthenticatedRequest = Request & {
 }
 
 export type AppDependencies = {
+  followRepository?: FollowRepository
   authService?: AuthService
   tripRepository?: TripRepository
   googlePlacesResolver?: GooglePlacesResolver
@@ -198,6 +201,16 @@ export function createApp(dependencies: AppDependencies = {}) {
 
   app.use(cors({ origin: allowedOrigins }))
   app.use(express.json())
+  registerFollowRoutes(
+    app,
+    (request, response, next) =>
+      requireAuthenticatedUser(authService, request, response, (error) => {
+        if (error) return next(error)
+        response.locals.token = (request as AuthenticatedRequest).accessToken
+        next()
+      }),
+    dependencies.followRepository ?? createFollowRepository(),
+  )
 
   app.get("/api/health", (_request: Request, response: Response) => {
     response.json({

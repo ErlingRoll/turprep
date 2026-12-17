@@ -1,0 +1,244 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { randomUUID } from "node:crypto"
+import { crc32 } from "node:zlib"
+import request from "supertest"
+import { createApp } from "./app.js"
+import { createFollowRepository, type FollowRepository } from "./follow-repository.js"
+import { readFotofixAlbum } from "./fotofix.js"
+
+const tripId = randomUUID()
+const photoId = randomUUID()
+const settings = "/api/trips/" + tripId + "/follow"
+const guest = "/api/follow/" + tripId
+const media = guest + "/media/" + photoId
+const password = "1234abcd5678"
+const header = "X-Trip-Password"
+
+function api(overrides: Partial<FollowRepository> = {}) {
+  return request(
+    createApp({
+      authService: {
+        authenticate: async (token) =>
+          token === "owner" || token === "member" ? { id: token, email: null, name: null } : null,
+      },
+      followRepository: {
+        ...createFollowRepository(),
+        owner: async (token, id, date) =>
+          token === "owner" && id === tripId && (!date || date === "2027-01-01"),
+        settings: async () => ({ passwords: [], days: [] }),
+        ...overrides,
+      },
+    }),
+  )
+}
+
+test("only owners can read or change follower settings, including album uploads", async () => {
+  const client = api()
+  await client.get(settings).expect(401)
+  await client.get(settings).auth("member", { type: "bearer" }).expect(403)
+  await client
+    .post(settings + "/passwords")
+    .auth("member", { type: "bearer" })
+    .expect(403)
+  await client
+    .put(settings + "/days/2027-01-01/album")
+    .auth("member", { type: "bearer" })
+    .type("application/zip")
+    .send(Buffer.alloc(4))
+    .expect(403)
+  await client
+    .get(settings)
+    .auth("owner", { type: "bearer" })
+    .expect("Cache-Control", "no-store")
+    .expect(200)
+})
+
+test("owners can generate multiple passwords and delete just one", async () => {
+  const passwords: { id: string; password: string }[] = []
+  const client = api({
+    settings: async () => ({ passwords, days: [] }),
+    password: async (token, id, removeId) => {
+      assert.equal(token, "owner")
+      assert.equal(id, tripId)
+      if (removeId)
+        passwords.splice(
+          passwords.findIndex((p) => p.id === removeId),
+          1,
+        )
+      else
+        passwords.push({
+          id: randomUUID(),
+          password: randomUUID().replaceAll("-", "").slice(0, 12),
+        })
+    },
+  })
+  for (let n = 0; n < 2; n++)
+    await client
+      .post(settings + "/passwords")
+      .auth("owner", { type: "bearer" })
+      .expect(200)
+  const [first, second] = passwords
+  const result = await client
+    .delete(settings + "/passwords/" + first.id)
+    .auth("owner", { type: "bearer" })
+    .expect(200)
+  assert.deepEqual(result.body.passwords, [second])
+})
+
+test("hidden days cannot expose an album and dates must belong to the trip", async () => {
+  const client = api()
+  const put = (date: string) =>
+    client
+      .put(settings + "/days/" + date)
+      .auth("owner", { type: "bearer" })
+      .send({ published: false, albumPublished: true })
+  await put("2027-02-30").expect(400)
+  await put("2027-01-02").expect(403)
+  await put("2027-01-01").expect(400)
+})
+
+test("a password must be provided outside the URL and revocation gates reads and comments", async () => {
+  const client = api({ read: async () => null })
+  await client.get(guest + "?password=" + password).expect(403)
+  await client.get(guest).set(header, password).expect(403)
+  await client.get(media).set(header, password).expect(403)
+  await client
+    .post(media + "/comments")
+    .set(header, password)
+    .send({ username: "Eva", message: "Hei" })
+    .expect(403)
+  await client
+    .get("/api/trips/" + tripId)
+    .set(header, password)
+    .expect(401)
+})
+
+test("the guest response strips planner secrets and media storage paths", async () => {
+  const client = api({
+    read: async (id, pass) => {
+      assert.equal(id, tripId)
+      assert.equal(pass, password)
+      return {
+        name: "Tur",
+        password,
+        notes: "private",
+        members: ["private"],
+        days: [
+          {
+            date: "2027-01-01",
+            title: "Fjord",
+            notes: "private",
+            activities: [
+              { title: "Hike", startTime: "12:30", endTime: null, allDay: false, price: "private" },
+            ],
+            albumTitle: "Fotofix",
+            media: [
+              {
+                id: photoId,
+                kind: "photo",
+                title: "",
+                caption: "",
+                cover: false,
+                comments: [],
+                objectName: "private",
+              },
+            ],
+          },
+        ],
+      }
+    },
+  })
+  const res = await client
+    .get(guest)
+    .set(header, password)
+    .expect("Cache-Control", /no-store/)
+    .expect(200)
+  assert.equal(res.body.days[0].activities[0].startTime, "12:30")
+  assert(!res.text.includes("private") && !res.text.includes(password))
+})
+
+test("comment input is validated, trimmed and scoped to one photo", async () => {
+  const client = api({
+    read: async (id, pass, photo, comment) => {
+      assert.deepEqual([id, pass, photo], [tripId, password, photoId])
+      assert.deepEqual(comment, { username: "Ada", message: "Flott!" })
+      return { ...comment, id: randomUUID(), createdAt: new Date().toISOString() }
+    },
+  })
+  const post = (username: string, message: string) =>
+    client
+      .post(media + "/comments")
+      .set(header, password)
+      .send({ username, message })
+  await post(" ", "Hei").expect(400)
+  await post("Ada", "a".repeat(1001)).expect(400)
+  await post(" Ada ", " Flott! ").expect(201)
+})
+
+// Minimal stored ZIP matching the format written by Fotofix's Python exporter.
+function archive(files: Record<string, Buffer>) {
+  const local: Buffer[] = [],
+    central: Buffer[] = []
+  let offset = 0
+  for (const [name, bytes] of Object.entries(files)) {
+    const path = Buffer.from(name)
+    const entry = Buffer.alloc(30)
+    entry.writeUInt32LE(0x04034b50)
+    entry.writeUInt32LE(crc32(bytes), 14)
+    entry.writeUInt32LE(bytes.length, 18)
+    entry.writeUInt32LE(bytes.length, 22)
+    entry.writeUInt16LE(path.length, 26)
+    const record = Buffer.alloc(46)
+    record.writeUInt32LE(0x02014b50)
+    entry.copy(record, 6, 4)
+    record.writeUInt32LE(offset, 42)
+    local.push(entry, path, bytes)
+    central.push(record, path)
+    offset += entry.length + path.length + bytes.length
+  }
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50)
+  end.writeUInt16LE(central.length / 2, 8)
+  end.writeUInt16LE(central.length / 2, 10)
+  end.writeUInt32LE(Buffer.concat(central).length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...local, ...central, end])
+}
+
+test("Fotofix imports the cover, captions and video in gallery order without the viewer script", async () => {
+  const zip = archive({
+    "index.html": Buffer.from(
+      '<header><h1>Tur</h1><img src="media/002.jpg"></header><figure><img src="media/002.jpg"><figcaption><h2>A &amp; B</h2><p>&lt;hei&gt;</p></figcaption></figure><figure><video src="media/001.mp4"></video></figure><script>bad()</script>',
+    ),
+    "media/001.mp4": Buffer.from("0000ftyp"),
+    "media/001-poster.jpg": Buffer.from("ffd8ff", "hex"),
+    "media/002.jpg": Buffer.from("ffd8ff", "hex"),
+  })
+  const album = await readFotofixAlbum(zip)
+  assert.equal(album.title, "Tur")
+  assert.deepEqual(
+    album.items.map((i) => [i.cover, i.title, i.caption, i.contentType]),
+    [
+      [true, "A & B", "<hei>", "image/jpeg"],
+      [false, "", "", "video/mp4"],
+    ],
+  )
+})
+test("invalid ZIPs, path traversal, remote references and mislabeled files are rejected", async () => {
+  const file = Buffer.from("<script>bad()</script>")
+  const figure = (path: string) => Buffer.from('<figure><img src="' + path + '"></figure>')
+  await assert.rejects(readFotofixAlbum(archive({ "../test.jpg": file })))
+  await assert.rejects(
+    readFotofixAlbum(archive({ "index.html": figure("https://example.org/image.jpg") })),
+  )
+  await assert.rejects(
+    readFotofixAlbum(archive({ "index.html": figure("media/001.jpg"), "media/001.jpg": file })),
+  )
+  await api()
+    .put(settings + "/days/2027-01-01/album")
+    .auth("owner", { type: "bearer" })
+    .type("application/zip")
+    .send(file)
+    .expect(400)
+})

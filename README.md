@@ -101,6 +101,36 @@ Shared models belong in `packages/models/src`. Define each model's Zod schema th
 - Apply the trip-sharing migration before using invitations, access links, or
   Realtime trip updates.
 
+## Following a trip
+
+In **Reiseinnstillinger → Følg reisen**, the owner can copy the trip's
+`/follow/:tripId` link, generate multiple passwords and delete them individually.
+Share a different password with each person. The generated passwords are
+stored in plaintext and visible to the owner. They are separate from Supabase
+accounts. The viewer keeps its password in memory and asks again on reload.
+The comment display name is unverified and saved in browser local storage.
+
+Use **Publiser dag** to share the trip name, date, day title and planned activity
+titles and times, including later edits. Other planner details stay private.
+Import a Fotofix preview or full-quality ZIP for that date and choose
+**Publiser album** separately. Archives can contain up to 200 photos and videos,
+128 MiB in total and 50 MiB per file. Configure the API host's upload limits
+accordingly. The importer reads the stored media, order, cover and captions
+without running the offline viewer. Replacing or removing an album deletes its
+comment threads. Hiding it keeps them.
+
+Apply `20260808010500_trip_followers.sql` to create the owner-managed tables,
+the private `trip-albums` Storage bucket and the password-checked follower
+function. The backend uses the existing publishable key for guest requests.
+It proxies media by ID, with exact-key downloads restricted to published files.
+No service key is required. Removing a password blocks subsequent API requests.
+Anyone who has already downloaded media can retain a copy. The feed refreshes
+every minute while visible and when the tab becomes visible again.
+
+Set `VITE_APP_URL` to the intended public frontend origin for shared links.
+When running locally against hosted Supabase, copied links default to
+`https://turprep.com`. The preview opens on the current origin.
+
 ## Build information footer
 
 The frontend shows a footer with the app version, commit hash, and build time.

@@ -17,9 +17,12 @@ export function SeoMetadata() {
   const location = useLocation()
 
   useEffect(() => {
-    const isPrivateRoute = location.pathname.startsWith("/trips/")
+    const isFollowRoute = location.pathname.startsWith("/follow/")
+    const isPrivateRoute = location.pathname.startsWith("/trips/") || isFollowRoute
     const language = i18n.language === "en" ? "en" : "nb"
-    const title = t(isPrivateRoute ? "seo.privateTitle" : "seo.title")
+    const title = isFollowRoute
+      ? `Turprep – ${t("follow.heading")}`
+      : t(isPrivateRoute ? "seo.privateTitle" : "seo.title")
     const description = t("seo.description")
 
     document.title = title

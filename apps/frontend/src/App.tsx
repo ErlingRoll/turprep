@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import type { Session } from "@supabase/supabase-js"
-import { Navigate, Route, Routes, useParams } from "react-router-dom"
+import { Navigate, Route, Routes, useMatch, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { getErrorMessage } from "./lib/errors"
 import { getSupabaseClient, subscribeToSupabaseClientChanges } from "./lib/supabase"
@@ -23,7 +23,23 @@ function LegacySpreadsheetRedirect() {
   return <Navigate replace to={tripId ? `/trips/${tripId}` : "/"} />
 }
 
+const FollowPage = lazy(() => import("./features/follow/FollowPage"))
+
 export default function App() {
+  const follow = useMatch("/follow/:tripId")
+  const { t } = useTranslation()
+  if (!follow) return <Planner />
+  return (
+    <Suspense fallback={<LoadingCover fullScreen message={t("common.loading")} />}>
+      <SeoMetadata />
+      <Routes>
+        <Route path="/follow/:tripId" element={<FollowPage />} />
+      </Routes>
+    </Suspense>
+  )
+}
+
+function Planner() {
   const { t } = useTranslation()
   const [session, setSession] = useState<Session | null>(null)
   const [isAuthReady, setIsAuthReady] = useState(false)

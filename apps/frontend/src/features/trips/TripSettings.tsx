@@ -12,6 +12,7 @@ import { getErrorMessage } from "../../lib/errors"
 import { getTripDurationMessage, shiftDate } from "../../lib/trip-dates"
 import { getDefaultCurrency } from "../../lib/currency"
 import { TripSharingSettings } from "./TripSharingSettings"
+import { FollowSettingsPanel } from "../follow/FollowSettingsPanel"
 
 type TripSettingsProps = {
   accessToken: string
@@ -343,6 +344,9 @@ export function TripSettings({ accessToken, trip, onSaved, onClose, onDelete }: 
           </button>
         </div>
       </section>
+      {canManageSharing && (
+        <FollowSettingsPanel key={trip.id + trip.startDate + trip.endDate} accessToken={accessToken} trip={trip} />
+      )}
       <TripSharingSettings
         accessToken={accessToken}
         onCanManageChange={setCanManageSharing}

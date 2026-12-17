@@ -12,6 +12,14 @@ function getRequiredEnvironmentValue(environment: SupabaseEnvironment, name: str
   return value
 }
 
+export function createAnonymousSupabaseClient(environment: SupabaseEnvironment = process.env) {
+  return createClient(
+    getRequiredEnvironmentValue(environment, "SUPABASE_URL"),
+    getRequiredEnvironmentValue(environment, "SUPABASE_PUBLISHABLE_KEY"),
+    { auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false } },
+  )
+}
+
 export function createUserSupabaseClient(
   accessToken: string,
   environment: SupabaseEnvironment = process.env,

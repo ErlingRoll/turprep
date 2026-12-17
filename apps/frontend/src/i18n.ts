@@ -1,4 +1,5 @@
 import i18n from "i18next"
+import { nbFollow, enFollow } from "./features/follow/messages"
 import { initReactI18next } from "react-i18next"
 import { readMigratedStorageValue, storageKeys } from "./lib/brand"
 
@@ -9,6 +10,7 @@ const languageStorageKey = storageKeys.language
 const resources = {
   nb: {
     translation: {
+      follow: nbFollow,
       common: {
         cancel: "Avbryt",
         close: "Lukk",
@@ -803,6 +805,7 @@ const resources = {
   },
   en: {
     translation: {
+      follow: enFollow,
       common: {
         cancel: "Cancel",
         close: "Close",

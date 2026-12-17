@@ -1,0 +1,140 @@
+import { randomUUID } from "node:crypto"
+import { z } from "zod"
+import {
+  FollowSettingsSchema,
+  type FollowVisibility,
+  type PhotoCommentInput,
+} from "@turprep/models"
+import { createAnonymousSupabaseClient, createUserSupabaseClient } from "./supabase.js"
+import type { readFotofixAlbum } from "./fotofix.js"
+
+type Album = Awaited<ReturnType<typeof readFotofixAlbum>>
+const bucket = "trip-albums"
+
+export function createFollowRepository() {
+  return {
+    async owner(token: string, tripId: string, date?: string) {
+      const db = createUserSupabaseClient(token)
+      const { data, error } = await db.rpc("is_trip_owner", { target_trip_id: tripId })
+      if (error) throw error
+      if (data !== true || !date) return data === true
+      const range = await db
+        .from("trips")
+        .select("id")
+        .eq("id", tripId)
+        .lte("start_date", date)
+        .gte("end_date", date)
+        .maybeSingle()
+      if (range.error) throw range.error
+      return !!range.data
+    },
+    async settings(token: string, tripId: string) {
+      const db = createUserSupabaseClient(token)
+      const [passwords, days] = await Promise.all([
+        db
+          .from("trip_follow_passwords")
+          .select("id,password")
+          .eq("trip_id", tripId)
+          .order("created_at"),
+        db
+          .from("trip_follow_days")
+          .select(
+            "date:trip_date,published,albumPublished:album_published,albumTitle:album_title,media:trip_follow_media(count)",
+          )
+          .eq("trip_id", tripId),
+      ])
+      if (passwords.error || days.error) throw passwords.error ?? days.error
+      return FollowSettingsSchema.parse({
+        passwords: passwords.data,
+        days: days.data.map((day) => ({ ...day, count: day.media[0].count })),
+      })
+    },
+    async password(token: string, tripId: string, removeId?: string) {
+      const table = createUserSupabaseClient(token).from("trip_follow_passwords")
+      const { error } = removeId
+        ? await table.delete().eq("trip_id", tripId).eq("id", removeId)
+        : await table.insert({ trip_id: tripId })
+      if (error) throw error
+    },
+    async visibility(token: string, tripId: string, date: string, value: FollowVisibility) {
+      const table = createUserSupabaseClient(token).from("trip_follow_days")
+      const flags = { published: value.published, album_published: value.albumPublished }
+      const { error } = value.albumPublished
+        ? await table
+            .update(flags)
+            .eq("trip_id", tripId)
+            .eq("trip_date", date)
+            .not("album_title", "is", null)
+            .select("trip_id")
+            .single()
+        : await table.upsert({ trip_id: tripId, trip_date: date, ...flags })
+      if (error) throw error
+    },
+    async album(token: string, tripId: string, date: string, album: Album | null) {
+      const db = createUserSupabaseClient(token)
+      const storage = db.storage.from(bucket)
+      const items = []
+      async function cleanup(paths: string[]) {
+        if (!paths.length) return
+        try {
+          const { error } = await storage.remove(paths)
+          if (error) throw error
+        } catch {
+          console.error("Could not remove unused trip album files", tripId, date)
+        }
+      }
+      const uploaded: string[] = []
+      try {
+        for (const item of album?.items ?? []) {
+          const objectName = tripId + "/" + randomUUID() + "." + item.extension
+          const { error } = await storage.upload(objectName, item.bytes, {
+            contentType: item.contentType,
+            cacheControl: "0",
+          })
+          if (error) throw error
+          uploaded.push(objectName)
+          items.push({ objectName, title: item.title, caption: item.caption, cover: item.cover })
+        }
+      } catch (error) {
+        await cleanup(uploaded)
+        throw error
+      }
+      const { data, error, status } = await db.rpc("replace_trip_album", {
+        target_trip: tripId,
+        target_date: date,
+        album_name: album?.title ?? null,
+        items,
+      })
+      if (error) {
+        // A lost response does not prove the transaction rolled back.
+        if (status >= 400 && status < 500) await cleanup(uploaded)
+        throw error
+      }
+      await cleanup(z.array(z.string().startsWith(tripId + "/")).parse(data))
+    },
+    async read(
+      tripId: string,
+      password: string,
+      mediaId?: string,
+      comment?: PhotoCommentInput,
+    ): Promise<unknown> {
+      const { data, error } = await createAnonymousSupabaseClient().rpc("follow_trip", {
+        target_trip: tripId,
+        pass: password,
+        media: mediaId,
+        commenter: comment?.username,
+        body: comment?.message,
+      })
+      if (error) throw error
+      return data
+    },
+    async download(key: string) {
+      const { data, error } = await createAnonymousSupabaseClient()
+        .storage.from(bucket)
+        .download(key)
+      if (error) throw error
+      return data
+    },
+  }
+}
+export type FollowRepository = ReturnType<typeof createFollowRepository>

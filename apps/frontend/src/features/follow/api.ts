@@ -1,0 +1,63 @@
+import {
+  FollowSettingsSchema,
+  FollowTripSchema,
+  PhotoCommentSchema,
+  type PhotoCommentInput,
+  type FollowVisibility,
+} from "@turprep/models"
+
+const base = import.meta.env.VITE_API_BASE_URL ?? ""
+export class FollowError extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super("Follow request failed")
+    this.status = status
+  }
+}
+
+export function manageFollow(tripId: string, token: string) {
+  async function request(path = "", method = "GET", body?: File | FollowVisibility) {
+    const file = body instanceof File
+    const response = await fetch(base + "/api/trips/" + tripId + "/follow" + path, {
+      method,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": file ? "application/zip" : "application/json",
+      },
+      body: file ? body : JSON.stringify(body),
+    })
+    if (!response.ok) throw new FollowError(response.status)
+    return FollowSettingsSchema.parse(await response.json())
+  }
+  return {
+    settings: () => request(),
+    generate: () => request("/passwords", "POST"),
+    revoke: (id: string) => request("/passwords/" + id, "DELETE"),
+    visibility: (date: string, value: FollowVisibility) => request("/days/" + date, "PUT", value),
+    album: (date: string, file?: File) =>
+      request("/days/" + date + "/album", file ? "PUT" : "DELETE", file),
+  }
+}
+
+export function followClient(tripId: string, password: string) {
+  async function request(path: string, body?: PhotoCommentInput, signal?: AbortSignal) {
+    const response = await fetch(base + "/api/follow/" + encodeURIComponent(tripId) + path, {
+      method: body ? "POST" : "GET",
+      headers: { "X-Trip-Password": password, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+      cache: "no-store",
+    })
+    if (!response.ok) throw new FollowError(response.status)
+    return response
+  }
+  return {
+    feed: async (signal?: AbortSignal) =>
+      FollowTripSchema.parse(await (await request("", undefined, signal)).json()),
+    media: async (id: string, signal: AbortSignal) =>
+      (await request("/media/" + id, undefined, signal)).blob(),
+    comment: async (id: string, body: PhotoCommentInput) =>
+      PhotoCommentSchema.parse(await (await request("/media/" + id + "/comments", body)).json()),
+  }
+}
+export type FollowClient = ReturnType<typeof followClient>
