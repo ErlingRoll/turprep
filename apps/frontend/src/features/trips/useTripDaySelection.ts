@@ -78,13 +78,12 @@ export function useTripDaySelection(trip: TripDetail | null): TripDaySelection {
     const validDates = trip.days.map((day) => day.date)
     const persistedDates = readSelectedDayDates(trip.id, validDates)
 
-    setSelectedDayDates(persistedDates ?? validDates)
-    setSelectedDayDate((currentDate) =>
-      validDates.includes(currentDate) ? currentDate : (validDates[0] ?? ""),
-    )
-    setLastClickedDayDate((currentDate) =>
-      validDates.includes(currentDate) ? currentDate : (validDates[0] ?? ""),
-    )
+    const selected = persistedDates ?? validDates
+    const keepSelection = (current: string) =>
+      selected.includes(current) ? current : (selected[0] ?? validDates[0] ?? "")
+    setSelectedDayDates(selected)
+    setSelectedDayDate(keepSelection)
+    setLastClickedDayDate(keepSelection)
   }, [trip])
 
   function getDayRange(startDate: string, endDate: string) {

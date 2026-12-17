@@ -1,6 +1,7 @@
 import { useRef, type ReactNode, type TouchEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { TripDetail } from "../../api"
+import { Icon } from "../../components/Icon"
 import { formatDate } from "../../lib/date-format"
 
 type MobileDayPagerProps = {
@@ -16,12 +17,7 @@ type MobileDayControlsProps = Omit<MobileDayPagerProps, "children"> & {
 
 export function DayChevron({ direction }: { direction: "next" | "previous" }) {
   return (
-    <svg
-      aria-hidden="true"
-      className="size-7"
-      fill="none"
-      viewBox="0 0 24 24"
-    >
+    <svg aria-hidden="true" className="size-7" fill="none" viewBox="0 0 24 24">
       <path
         d={direction === "next" ? "m9 5 7 7-7 7" : "m15 5-7 7 7 7"}
         stroke="currentColor"
@@ -61,29 +57,48 @@ export function MobileDayControls({
   return (
     <nav
       aria-label={t("tripDetails.dayNavigator")}
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-border-card bg-surface/95 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-card backdrop-blur lg:hidden ${className}`}
+      className={`mobile-day-controls fixed inset-x-0 bottom-0 z-40 border-t border-border-card bg-surface/95 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-card backdrop-blur lg:hidden ${className}`}
     >
       <div className="mx-auto flex max-w-xl items-center gap-3">
         <button
           aria-label={t("travelMode.previousDay")}
-          className="grid size-10 shrink-0 place-items-center rounded-xl text-2xl text-on-surface transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-30"
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-2xl text-on-surface transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-30"
           disabled={selectedIndex === 0}
           onClick={() => moveDay(-1)}
           type="button"
         >
           <DayChevron direction="previous" />
         </button>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="truncate text-sm font-semibold text-brand">
+        <label className="relative min-w-0 flex-1 rounded-lg py-1 pr-6 text-center focus-within:ring-2 focus-within:ring-brand">
+          <span className="block truncate text-sm font-semibold text-brand">
             {formatDate(selectedDay.date)}
-          </p>
-          {selectedDay.title?.trim() && (
-            <p className="truncate text-xs text-muted">{selectedDay.title}</p>
-          )}
-        </div>
+          </span>
+          <span className="block truncate text-xs text-muted">
+            {t("travelMode.dayPosition", { day: selectedDay.dayNumber, total: days.length })}
+            {selectedDay.title?.trim() && " · " + selectedDay.title}
+          </span>
+          <Icon
+            name="down"
+            className="absolute right-1 top-1/2 size-4 -translate-y-1/2 text-brand"
+          />
+          <select
+            aria-label={t("tripDetails.dayNavigator")}
+            value={selectedDate}
+            onChange={(event) => onSelectDate(event.target.value)}
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+          >
+            {days.map((day) => (
+              <option key={day.date} value={day.date}>
+                {[t("travelMode.day", { day: day.dayNumber }), formatDate(day.date), day.title]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           aria-label={t("travelMode.nextDay")}
-          className="grid size-10 shrink-0 place-items-center rounded-xl text-2xl text-on-surface transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-30"
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-2xl text-on-surface transition hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-30"
           disabled={selectedIndex === days.length - 1}
           onClick={() => moveDay(1)}
           type="button"
@@ -117,6 +132,12 @@ export function MobileDayPager({
   }
 
   function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    touchStartRef.current = null
+    if (
+      event.target instanceof Element &&
+      event.target.closest("input,textarea,select,button,a,[contenteditable],dialog")
+    )
+      return
     if (event.touches.length === 1) {
       touchStartRef.current = {
         x: event.touches[0].clientX,
@@ -150,7 +171,13 @@ export function MobileDayPager({
 
   return (
     <>
-      <div onTouchEnd={handleTouchEnd} onTouchStart={handleTouchStart}>
+      <div
+        onTouchCancel={() => {
+          touchStartRef.current = null
+        }}
+        onTouchEnd={handleTouchEnd}
+        onTouchStart={handleTouchStart}
+      >
         {children}
       </div>
       <MobileDayControls

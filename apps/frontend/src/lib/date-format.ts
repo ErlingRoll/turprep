@@ -8,5 +8,8 @@ export function formatDate(date: string) {
 }
 
 export function formatDateRange(trip: Pick<Trip, "startDate" | "endDate">) {
-  return `${formatDate(trip.startDate)} - ${formatDate(trip.endDate)}`
+  return new Intl.DateTimeFormat(getDateLocale(i18n.language), { dateStyle: "medium" }).formatRange(
+    new Date(trip.startDate + "T12:00:00"),
+    new Date(trip.endDate + "T12:00:00"),
+  )
 }

@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from "react"
 import { useTranslation } from "react-i18next"
 import type { HousingStay } from "../../api"
 import { DatePicker } from "../../components/DatePicker"
+import { Icon } from "../../components/Icon"
 import { formatDate } from "../../lib/date-format"
 import { isAllowedGoogleMapsUrl } from "@turprep/models"
 import { SpreadsheetGoogleIcon } from "./SpreadsheetGoogleIcon"
@@ -88,7 +89,7 @@ export function SpreadsheetHousingContent({
   if (housing) {
     return (
       <div className="relative space-y-2">
-        <div className="absolute right-0 top-0 grid gap-1">
+        <div className="float-right mb-2 ml-1 flex gap-1">
           {housing.googleMapsUrl && isAllowedGoogleMapsUrl(housing.googleMapsUrl) && (
             <a
               aria-label={t("tripDetails.openGoogleMaps")}
@@ -129,7 +130,7 @@ export function SpreadsheetHousingContent({
             <input
               aria-label={t("tripDetails.housingName")}
               autoFocus
-              className="w-full rounded-lg border border-border bg-surface px-2 py-1.5 pr-10 text-sm text-on-surface outline-none focus:border-brand"
+              className="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-on-surface outline-none focus:border-brand"
               onChange={(event) =>
                 onUpdateDraft((current) =>
                   current ? { ...current, name: event.target.value } : current,
@@ -141,7 +142,7 @@ export function SpreadsheetHousingContent({
           </>
         ) : (
           <button
-            className="w-full min-w-0 cursor-text break-words pr-10 text-left font-semibold leading-tight text-on-surface transition hover:text-brand"
+            className="block min-w-0 cursor-text break-words text-left font-semibold leading-tight text-on-surface transition hover:text-brand hover:underline hover:underline-offset-4"
             onClick={() => onStartEditing("name")}
             type="button"
           >
@@ -165,7 +166,8 @@ export function SpreadsheetHousingContent({
             onClick={() => onStartEditing("checkIn")}
             type="button"
           >
-            {housing.checkIn ? formatDate(housing.checkIn) : t("tripDetails.checkIn")}
+            <span className="mr-2 text-muted">{t("spreadsheet.checkIn")}</span>
+            {housing.checkIn ? formatDate(housing.checkIn) : "–"}
           </button>
         )}
         {activeHousingField === "checkOut" && housingDraft ? (
@@ -185,7 +187,8 @@ export function SpreadsheetHousingContent({
             onClick={() => onStartEditing("checkOut")}
             type="button"
           >
-            {housing.checkOut ? formatDate(housing.checkOut) : t("tripDetails.checkOut")}
+            <span className="mr-2 text-muted">{t("spreadsheet.checkOut")}</span>
+            {housing.checkOut ? formatDate(housing.checkOut) : "–"}
           </button>
         )}
         {activeHousingField === "notes" && housingDraft ? (
@@ -193,7 +196,7 @@ export function SpreadsheetHousingContent({
             <textarea
               aria-label={t("tripDetails.notes")}
               autoFocus
-              className="min-h-20 resize-y rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-on-surface outline-none focus:border-brand"
+              className="min-h-20 w-full resize-y rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-on-surface outline-none focus:border-brand"
               onChange={(event) =>
                 onUpdateDraft((current) =>
                   current ? { ...current, notes: event.target.value } : current,
@@ -455,16 +458,14 @@ export function SpreadsheetHousingContent({
   }
 
   return (
-    <div className="grid gap-2">
-      <span className="text-sm text-muted">{t("spreadsheet.noHousing")}</span>
-      <button
-        className="rounded-lg px-2 py-1 text-sm font-semibold text-muted hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
-        disabled={isSaving}
-        onClick={onStartCreating}
-        type="button"
-      >
-        {t("tripDetails.add")}
-      </button>
-    </div>
+    <button
+      className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border-dashed px-2 py-3 text-sm font-medium text-muted transition hover:border-brand hover:bg-surface-muted hover:text-brand disabled:opacity-50"
+      disabled={isSaving}
+      onClick={onStartCreating}
+      type="button"
+    >
+      <Icon className="size-4 shrink-0" name="plus" />
+      {t("spreadsheet.addHousing")}
+    </button>
   )
 }

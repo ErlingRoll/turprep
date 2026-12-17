@@ -32,6 +32,8 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
+  const toggleRef = useRef<HTMLButtonElement>(null)
+
   useEffect(() => {
     if (!isOpen) {
       return
@@ -54,20 +56,35 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   function selectLanguage(nextLanguage: SupportedLanguage) {
     void i18n.changeLanguage(nextLanguage)
     setIsOpen(false)
+    toggleRef.current?.focus()
   }
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div
+      className="relative"
+      ref={containerRef}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setIsOpen(false)
+      }}
+      onKeyDown={(event) => {
+        if (isOpen && event.key === "Escape") {
+          event.stopPropagation()
+          setIsOpen(false)
+          toggleRef.current?.focus()
+        }
+      }}
+    >
       <button
         aria-expanded={isOpen}
-        aria-haspopup="listbox"
+        ref={toggleRef}
         aria-label={t("language.label")}
-        className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-semibold text-on-surface outline-none transition hover:border-brand focus:border-brand"
+        className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-semibold text-on-surface outline-none transition hover:border-brand focus:border-brand"
         onClick={() => setIsOpen((current) => !current)}
         type="button"
       >
         <FlagIcon language={language} />
-        <span className={compact ? "hidden sm:inline" : undefined}>
+        <span className={compact ? "hidden sm:inline" : "hidden min-[380px]:inline"}>
           {language === "nb" ? t("language.nb") : t("language.en")}
         </span>
         <span aria-hidden="true" className={compact ? "hidden text-xs sm:inline" : "text-xs"}>
@@ -78,23 +95,21 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
         <div
           aria-label={t("language.label")}
           className={`absolute ${compact ? "left-0 sm:left-auto sm:right-0" : "right-0"} z-30 mt-2 grid min-w-full gap-1 rounded-xl border border-border bg-surface p-1 shadow-popover-wide`}
-          role="listbox"
+          role="group"
         >
           <button
-            aria-selected={language === "nb"}
+            aria-pressed={language === "nb"}
             className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-semibold text-on-surface hover:bg-surface-muted"
             onClick={() => selectLanguage("nb")}
-            role="option"
             type="button"
           >
             <FlagIcon language="nb" />
             {t("language.nb")}
           </button>
           <button
-            aria-selected={language === "en"}
+            aria-pressed={language === "en"}
             className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-semibold text-on-surface hover:bg-surface-muted"
             onClick={() => selectLanguage("en")}
-            role="option"
             type="button"
           >
             <FlagIcon language="en" />

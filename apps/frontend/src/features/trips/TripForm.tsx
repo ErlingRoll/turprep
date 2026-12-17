@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { getTripDurationInDays, MAX_TRIP_DAYS } from "@turprep/models"
 import { useTranslation } from "react-i18next"
 import { createTrip, type Trip } from "../../api"
 import { DatePicker } from "../../components/DatePicker"
@@ -20,57 +21,33 @@ export function TripForm({ accessToken, onCreated, onCancel }: TripFormProps) {
   const [endDate, setEndDate] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const [touchedFields, setTouchedFields] = useState({
-    name: false,
-    startDate: false,
-    endDate: false,
-  })
-  const nameError = touchedFields.name && !name.trim() ? t("tripForm.nameRequired") : null
-  const startDateError =
-    touchedFields.startDate && !startDate ? t("tripForm.startDateRequired") : null
-  const endDateError = touchedFields.endDate
-    ? !endDate
-      ? t("tripForm.endDateRequired")
-      : endDate < startDate
-        ? t("errors.tripDatesInvalid")
-        : getTripDurationMessage(startDate, endDate)
-    : null
-  const isFormValid = Boolean(
-    name.trim() &&
-      startDate &&
-      endDate &&
-      endDate >= startDate &&
-      !getTripDurationMessage(startDate, endDate),
-  )
+  const [showErrors, setShowErrors] = useState(false)
+
+  const duration = getTripDurationInDays(startDate, endDate)
+  const nameError = !name.trim() ? t("tripForm.nameRequired") : null
+  const startDateError = !startDate ? t("tripForm.startDateRequired") : null
+  const endDateError = !endDate
+    ? t("tripForm.endDateRequired")
+    : endDate < startDate
+      ? t("errors.tripDatesInvalid")
+      : getTripDurationMessage(startDate, endDate)
+
+  function selectStart(date: string) {
+    setStartDate(date)
+    // Keep the chosen end when possible. Moving outside that window shifts the whole trip.
+    if (!endDate || endDate < date || endDate > shiftDate(date, MAX_TRIP_DAYS - 1)) {
+      setEndDate(shiftDate(date, (duration ?? 1) - 1))
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSaving) return
 
-    setTouchedFields({
-      name: true,
-      startDate: true,
-      endDate: true,
-    })
-
-    if (!name.trim()) {
-      setError(t("tripForm.nameRequired"))
-      return
-    }
-
-    if (!startDate || !endDate) {
-      setError(t("tripForm.datesRequired"))
-      return
-    }
-
-    if (endDate < startDate) {
-      setError(t("errors.tripDatesInvalid"))
-      return
-    }
-
-    const durationError = getTripDurationMessage(startDate, endDate)
-
-    if (durationError) {
-      setError(durationError)
+    if (nameError || startDateError || endDateError) {
+      setShowErrors(true)
+      const form = event.currentTarget
+      requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
       return
     }
 
@@ -95,87 +72,97 @@ export function TripForm({ accessToken, onCreated, onCancel }: TripFormProps) {
 
   return (
     <form
-      className="mt-6 rounded-2xl border border-border-soft bg-surface-soft p-5"
+      aria-labelledby="trip-form-title"
+      className="mt-6 max-w-[46rem] rounded-2xl border border-border-card bg-surface p-5 shadow-card sm:p-7"
+      noValidate
       onSubmit={(event) => void handleSubmit(event)}
     >
-      <h3 className="font-semibold text-brand">{t("tripForm.title")}</h3>
-      <div className="mt-4 grid gap-4">
-        <label className="grid gap-2 text-sm font-medium text-muted">
+      <h2 className="font-display text-3xl font-normal text-brand" id="trip-form-title">
+        {t("tripForm.title")}
+      </h2>
+      <fieldset className="mt-5 grid min-w-0 gap-5" disabled={isSaving}>
+        <label className="grid gap-2 text-sm font-semibold text-on-surface">
           {t("tripForm.name")}
           <input
-            aria-describedby={nameError ? "trip-name-error" : undefined}
-            aria-invalid={Boolean(nameError)}
-            className={`rounded-xl border bg-surface px-3 py-2.5 text-ink outline-none focus:border-brand ${
-              nameError ? "border-error" : "border-border"
-            }`}
-            onBlur={() => setTouchedFields((current) => ({ ...current, name: true }))}
+            aria-describedby={showErrors && nameError ? "trip-name-error" : undefined}
+            aria-invalid={showErrors && Boolean(nameError)}
+            autoFocus
+            className="min-h-12 w-full rounded-xl border border-border bg-surface px-3 text-base font-normal text-ink transition placeholder:text-muted focus:border-brand aria-invalid:border-error"
+            maxLength={200}
             onChange={(event) => setName(event.target.value)}
             placeholder={t("tripForm.namePlaceholder")}
             required
             value={name}
           />
-          {nameError && (
-            <p className="text-xs font-normal text-error" id="trip-name-error" role="alert">
+          {showErrors && nameError && (
+            <span className="text-xs font-normal text-error" id="trip-name-error" role="alert">
               {nameError}
-            </p>
+            </span>
           )}
         </label>
-        <label className="grid gap-2 text-sm font-medium text-muted">
+        <div>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <DatePicker
+              error={showErrors ? startDateError : null}
+              label={t("tripForm.startDate")}
+              maxDate={!startDate && endDate ? endDate : undefined}
+              minDate={!startDate && endDate ? shiftDate(endDate, 1 - MAX_TRIP_DAYS) : undefined}
+              onChange={selectStart}
+              value={startDate}
+            />
+            <DatePicker
+              error={showErrors ? endDateError : null}
+              label={t("tripForm.endDate")}
+              maxDate={startDate ? shiftDate(startDate, MAX_TRIP_DAYS - 1) : undefined}
+              minDate={startDate}
+              onChange={setEndDate}
+              value={endDate}
+            />
+          </div>
+          <p className="mt-2 flex gap-2 text-sm text-muted" role="status">
+            {duration && (
+              <>
+                <strong className="font-semibold text-brand">
+                  {t("tripForm.duration", { count: duration })}
+                </strong>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            {t("tripForm.limit", { maxDays: MAX_TRIP_DAYS })}
+          </p>
+        </div>
+        <label className="grid gap-2 text-sm font-semibold text-on-surface">
           {t("tripForm.notes")}
           <textarea
-            className="min-h-24 resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-ink outline-none focus:border-brand"
+            className="w-full resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-base font-normal text-ink transition placeholder:text-muted focus:border-brand"
+            maxLength={2000}
             onChange={(event) => setNotes(event.target.value)}
             placeholder={t("tripForm.notesPlaceholder")}
+            rows={2}
             value={notes}
           />
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <DatePicker
-            error={startDateError}
-            label={t("tripForm.startDate")}
-            onChange={(date) => {
-              setTouchedFields((current) => ({ ...current, startDate: true }))
-              setStartDate(date)
-              const maximumEndDate = shiftDate(date, 59)
-              if (!endDate || endDate < date) {
-                setEndDate(date)
-              } else if (endDate > maximumEndDate) {
-                setEndDate(maximumEndDate)
-              }
-            }}
-            minDate={endDate ? shiftDate(endDate, -59) : undefined}
-            value={startDate}
-          />
-          <DatePicker
-            error={endDateError}
-            label={t("tripForm.endDate")}
-            maxDate={startDate ? shiftDate(startDate, 59) : undefined}
-            minDate={startDate}
-            onChange={(date) => {
-              setTouchedFields((current) => ({ ...current, endDate: true }))
-              setEndDate(date)
-            }}
-            value={endDate}
-          />
+        {error && (
+          <p className="text-sm text-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border-card pt-4">
+          <button
+            className="min-h-11 rounded-xl px-4 text-sm font-semibold text-muted transition hover:bg-surface-muted"
+            onClick={onCancel}
+            type="button"
+          >
+            {t("tripForm.cancel")}
+          </button>
+          <button
+            className="min-h-11 flex-1 rounded-xl bg-brand-surface px-4 text-sm font-semibold text-on-brand transition hover:bg-brand-surface-hover disabled:opacity-60 sm:flex-none"
+            type="submit"
+          >
+            {isSaving ? t("tripForm.creating") : t("tripForm.create")}
+          </button>
         </div>
-      </div>
-      {error && <p className="mt-4 text-sm text-error">{error}</p>}
-      <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <button
-          className="rounded-xl px-4 py-2.5 text-sm font-semibold text-muted hover:bg-surface-muted"
-          onClick={onCancel}
-          type="button"
-        >
-          {t("tripForm.cancel")}
-        </button>
-        <button
-          className="rounded-xl bg-brand-surface px-4 py-2.5 text-sm font-semibold text-on-brand hover:bg-brand-surface-hover disabled:opacity-60"
-          disabled={isSaving || !isFormValid}
-          type="submit"
-        >
-          {isSaving ? t("tripForm.creating") : t("tripForm.create")}
-        </button>
-      </div>
+      </fieldset>
     </form>
   )
 }

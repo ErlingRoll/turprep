@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react"
 import { createPortal } from "react-dom"
+import { useMapLinkDraft } from "./useMapLinkDraft"
 import { useTranslation } from "react-i18next"
 import {
   createActivity,
@@ -32,7 +33,7 @@ import { formatActivityTime, getDayItemTitle, sortActivities, sortDayItems } fro
 import { formatDate } from "../../lib/date-format"
 import { shiftDate } from "../../lib/trip-dates"
 import { MobileDayPager } from "./MobileDayPager"
-import { SpreadsheetHeaderCell } from "./SpreadsheetCell"
+import { SpreadsheetHeader } from "./SpreadsheetCell"
 import {
   getDraggedItemKey,
   getItineraryRowKey,
@@ -127,7 +128,7 @@ export function TripBackupPage({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [activating, setActivating] = useState(false)
   const [title, setTitle] = useState("")
-  const [googleMapsUrl, setGoogleMapsUrl] = useState("")
+  const { googleMapsUrl, setGoogleMapsUrl, resetMapLink, mapLinkChanges } = useMapLinkDraft()
   const [tentativeDate, setTentativeDate] = useState("")
   const [startTime, setStartTime] = useState("")
   const [endTime, setEndTime] = useState("")
@@ -289,7 +290,7 @@ export function TripBackupPage({
     setEditingId(null)
     setActivating(false)
     setTitle("")
-    setGoogleMapsUrl("")
+    resetMapLink()
     setTentativeDate("")
     setStartTime("")
     setEndTime("")
@@ -328,7 +329,7 @@ export function TripBackupPage({
     if (type === "housing") {
       const housing = item as HousingStay
       setName(housing.name)
-      setGoogleMapsUrl(housing.googleMapsUrl ?? "")
+      resetMapLink(housing.googleMapsUrl ?? "")
       setCheckIn(housing.checkIn ?? "")
       setCheckOut(housing.checkOut ?? "")
       setNotes(housing.notes ?? "")
@@ -337,7 +338,7 @@ export function TripBackupPage({
 
     const dayItem = item as Activity | Meal
     setTitle(dayItem.title ?? "")
-    setGoogleMapsUrl(dayItem.googleMapsUrl ?? "")
+    resetMapLink(dayItem.googleMapsUrl ?? "")
     setTentativeDate(dayItem.tripDate ?? "")
     setStartTime(dayItem.startTime ?? "")
     setEndTime(dayItem.endTime ?? "")
@@ -458,14 +459,7 @@ export function TripBackupPage({
               checkOut: checkOut || null,
               isBackup,
               notes,
-              googleMapsUrl: normalizedGoogleMapsUrl || null,
-              placeName: null,
-              placeAddress: null,
-              latitude: null,
-              longitude: null,
-              priceAmount: null,
-              priceCurrency: null,
-              website: null,
+              ...mapLinkChanges,
             })
           : await createHousingStay(accessToken, trip.id, {
               name,
@@ -473,14 +467,7 @@ export function TripBackupPage({
               checkOut: checkOut || null,
               isBackup: true,
               notes,
-              googleMapsUrl: normalizedGoogleMapsUrl || null,
-              placeName: null,
-              placeAddress: null,
-              latitude: null,
-              longitude: null,
-              priceAmount: null,
-              priceCurrency: null,
-              website: null,
+              ...mapLinkChanges,
             })
         onTripUpdated(updateTripItem(trip, saved, formType))
       } else {
@@ -509,14 +496,7 @@ export function TripBackupPage({
           endTime: resolvedEndTime,
           allDay,
           notes,
-          googleMapsUrl: normalizedGoogleMapsUrl || null,
-          placeName: null,
-          placeAddress: null,
-          latitude: null,
-          longitude: null,
-          priceAmount: null,
-          priceCurrency: null,
-          website: null,
+          ...mapLinkChanges,
         }
         const saved =
           formType === "activity"
@@ -1149,7 +1129,7 @@ export function TripBackupPage({
 
   const showPrice = showDetails && trip.itemDetailVisibility.showPrice
   const showWebsite = showDetails && trip.itemDetailVisibility.showWebsite
-  const itineraryColumnCount = 5 + (showPrice ? 2 : 0) + (showWebsite ? 1 : 0)
+  const itineraryColumnCount = showPrice || showWebsite ? 6 : 5
   const desktopBackupGroups: DesktopBackupGroup[] = (() => {
     const datedRows = new Map<string, BackupPlannerRow[]>()
     const undatedRows: BackupPlannerRow[] = []
@@ -1198,10 +1178,9 @@ export function TripBackupPage({
 
     return groups
   })()
-  const desktopDropLineBounds = desktopTableRef.current?.getBoundingClientRect()
   const desktopDraggedItemKey = desktopDraggedItem ? getDraggedItemKey(desktopDraggedItem) : null
   const desktopDraggedSourceRows = desktopDraggedItem
-    ? getBackupPlannerRows(latestTripRef.current, desktopDraggedItem.dayDate)
+    ? (desktopBackupGroups.find((group) => group.id === desktopDraggedItem.dayDate)?.rows ?? [])
     : []
   const desktopDraggedSourceIndex = desktopDraggedItemKey
     ? desktopDraggedSourceRows.findIndex((row) => getItineraryRowKey(row) === desktopDraggedItemKey)
@@ -1469,55 +1448,18 @@ export function TripBackupPage({
                   </section>
                 ))}
               </div>
-              <div className="mt-5 hidden lg:block">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold uppercase tracking-[0.16em] text-accent-text">
-                      {t("spreadsheet.prototype")}
-                    </p>
-                    <h2 className="mt-1 text-2xl font-semibold text-brand">{t("spreadsheet.itinerary")}</h2>
-                    <p className="mt-2 text-sm text-muted">{t("backup.subtitle")}</p>
-                  </div>
-                </div>
-                <div className="relative mt-5 w-full overflow-x-auto">
-                  <div className="w-full min-w-0 rounded-2xl border border-border-card bg-surface">
+              <div className="hidden lg:block">
+                <h2 className="font-display text-3xl font-normal text-brand">{t("tripModes.backup")}</h2>
+                <p className="mt-1 text-sm text-muted">{t("backup.subtitle")}</p>
+                <div className="relative mt-4 w-full">
+                  <div className="rounded-2xl border border-border-card bg-surface">
                     <table
                       aria-busy={isReordering}
-                      className="w-full min-w-[56rem] table-fixed border-collapse text-left"
+                      aria-label={t("tripModes.backup")}
+                      className="w-full table-fixed border-collapse text-left"
                       ref={desktopTableRef}
                     >
-                      <colgroup>
-                        <col className="w-30" />
-                        <col className="w-56" />
-                        <col className="w-16" />
-                        <col className="w-16" />
-                        {showPrice && (
-                          <>
-                            <col className="w-16" />
-                            <col className="w-16" />
-                          </>
-                        )}
-                        {showWebsite && <col className="w-32" />}
-                        <col />
-                      </colgroup>
-                      <thead className="sticky top-0 z-10 text-xs font-semibold uppercase tracking-wide text-muted">
-                        <tr>
-                          <SpreadsheetHeaderCell>{t("spreadsheet.date")}</SpreadsheetHeaderCell>
-                          <SpreadsheetHeaderCell>{t("spreadsheet.title")}</SpreadsheetHeaderCell>
-                          <SpreadsheetHeaderCell>{t("spreadsheet.start")}</SpreadsheetHeaderCell>
-                          <SpreadsheetHeaderCell>{t("spreadsheet.end")}</SpreadsheetHeaderCell>
-                          {showPrice && (
-                            <>
-                              <SpreadsheetHeaderCell>{t("spreadsheet.price")}</SpreadsheetHeaderCell>
-                              <SpreadsheetHeaderCell>{t("spreadsheet.currency")}</SpreadsheetHeaderCell>
-                            </>
-                          )}
-                          {showWebsite && (
-                            <SpreadsheetHeaderCell>{t("spreadsheet.website")}</SpreadsheetHeaderCell>
-                          )}
-                          <SpreadsheetHeaderCell className="w-full">{null}</SpreadsheetHeaderCell>
-                        </tr>
-                      </thead>
+                      <SpreadsheetHeader details={showPrice || showWebsite} />
                       <tbody>
                         {desktopBackupGroups.length === 0 ? (
                           <tr>
@@ -1547,11 +1489,11 @@ export function TripBackupPage({
                                       <div className="flex min-w-0 flex-1 items-baseline gap-1">
                                         <span className="w-29 shrink-0 text-brand">{group.label}</span>
                                         <span
-                                          className={`w-56 min-w-0 break-words text-left !text-lg font-semibold ${
+                                          className={`min-w-0 break-words text-left text-base font-semibold ${
                                             group.title?.trim() ? "text-on-surface" : "text-muted"
                                           }`}
                                         >
-                                          {group.title?.trim() || t("tripDetails.dayTitle")}
+                                          {group.title?.trim()}
                                         </span>
                                       </div>
                                     )}
@@ -1654,8 +1596,7 @@ export function TripBackupPage({
                         )}
                       </tbody>
                     </table>
-                    {desktopDropLineBounds &&
-                      desktopDropTarget &&
+                    {desktopDropTarget &&
                       desktopDraggedItem &&
                       !isDesktopDropLineSuppressed &&
                       createPortal(
@@ -1664,9 +1605,9 @@ export function TripBackupPage({
                           className="pointer-events-none fixed z-30 h-0.5 bg-brand shadow-sm"
                           data-drop-indicator
                           style={{
-                            left: desktopDropLineBounds.left,
+                            left: desktopDropTarget.left,
                             top: desktopDropTarget.lineY - 1,
-                            width: desktopDropLineBounds.width,
+                            width: desktopDropTarget.width,
                           }}
                         />,
                         document.body,

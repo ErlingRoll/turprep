@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { Activity, Meal } from "../../api"
 import { MapLocateButton } from "../../components/MapLocateButton"
@@ -31,6 +31,33 @@ export function SpreadsheetItemActions({
   const [mapsError, setMapsError] = useState<string | null>(null)
   const hasValidMapsUrl = Boolean(item.googleMapsUrl && isAllowedGoogleMapsUrl(item.googleMapsUrl))
 
+  const menuRef = useRef<HTMLDivElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
+        setIsMenuOpen(false)
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsMenuOpen(false)
+        toggleRef.current?.focus()
+      }
+    }
+    document.addEventListener("pointerdown", dismissOutside)
+    document.addEventListener("focusin", dismissOutside)
+    document.addEventListener("keydown", handleEscape)
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside)
+      document.removeEventListener("focusin", dismissOutside)
+      document.removeEventListener("keydown", handleEscape)
+    }
+  }, [isMenuOpen])
+
   function startEditingMaps() {
     setMapsDraft(item.googleMapsUrl ?? "")
     setMapsError(null)
@@ -61,7 +88,7 @@ export function SpreadsheetItemActions({
       {onOpenMap && item.latitude !== null && item.longitude !== null && (
         <MapLocateButton label={t("tripMap.locate")} onClick={onOpenMap} />
       )}
-      {hasValidMapsUrl ? (
+      {hasValidMapsUrl && (
         <a
           aria-label={t("tripDetails.openGoogleMaps")}
           className="grid size-9 place-items-center rounded-xl border border-border bg-surface p-2 text-muted hover:bg-surface-muted hover:text-brand"
@@ -72,19 +99,10 @@ export function SpreadsheetItemActions({
         >
           <SpreadsheetGoogleIcon />
         </a>
-      ) : (
-        <button
-          aria-label={t("tripDetails.openGoogleMaps")}
-          className="grid size-9 cursor-not-allowed place-items-center rounded-xl border border-border bg-surface p-2 text-disabled opacity-50 grayscale"
-          disabled
-          title={t("tripDetails.openGoogleMaps")}
-          type="button"
-        >
-          <SpreadsheetGoogleIcon />
-        </button>
       )}
-      <div className="relative">
+      <div className="relative" ref={menuRef}>
         <button
+          ref={toggleRef}
           aria-expanded={isMenuOpen}
           aria-label={t("common.menu")}
           className="flex size-9 items-center justify-center rounded-xl border border-border bg-surface p-2 text-muted hover:bg-surface-muted hover:text-brand disabled:opacity-50"
@@ -100,7 +118,7 @@ export function SpreadsheetItemActions({
           </svg>
         </button>
         {isMenuOpen && (
-          <div className="absolute right-0 top-full z-20 mt-1 grid min-w-52 gap-1 rounded-xl border border-border bg-surface p-1 shadow-popover">
+          <div className="absolute right-0 top-full z-10 mt-1 grid min-w-52 gap-1 rounded-xl border border-border bg-surface p-1 shadow-popover">
             {!isEditingMaps ? (
               <>
                 <button

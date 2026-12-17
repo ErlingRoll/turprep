@@ -11,8 +11,8 @@ export function getDraggedItemKey(item: { itemType: ItineraryRow["type"]; itemId
 
 export function isDragBlockedTarget(target: EventTarget | null) {
   return (
-    target instanceof HTMLElement &&
-    Boolean(target.closest("button, input, select, textarea, [contenteditable='true']"))
+    target instanceof Element &&
+    Boolean(target.closest("a, button, input, select, textarea, [contenteditable='true']"))
   )
 }
 
@@ -26,38 +26,30 @@ export function getNearestSpreadsheetDropTarget(
   }
 
   const itemRows = Array.from(
-    table.querySelectorAll<HTMLTableRowElement>(`tr[data-drop-day="${dayDate}"][data-drop-item-index]`),
+    table.querySelectorAll<HTMLTableRowElement>(
+      `tr[data-drop-day="${dayDate}"][data-drop-item-index]`,
+    ),
   )
 
-  const landingZones =
-    itemRows.length > 0
-      ? (() => {
-          const rowBounds = itemRows.map((row) => row.getBoundingClientRect())
-          return [
-            { index: 0, lineY: rowBounds[0].top },
-            ...rowBounds.slice(1).map((bounds, index) => ({
-              index: index + 1,
-              lineY: (rowBounds[index].bottom + bounds.top) / 2,
-            })),
-            { index: rowBounds.length, lineY: rowBounds.at(-1)?.bottom ?? rowBounds[0].bottom },
-          ]
-        })()
-      : (() => {
-          const emptyRow = table.querySelector<HTMLTableRowElement>(`tr[data-drop-empty-day="${dayDate}"]`)
-          if (!emptyRow) {
-            return []
-          }
+  // Measure just the itinerary cells so the line never implies that a stay
+  // is about to be reordered. A day with no items has one insertion point.
+  const cells = itemRows.map((row) => row.cells[0].getBoundingClientRect())
+  if (!cells.length) {
+    const empty = table.querySelector<HTMLTableCellElement>(
+      `tr[data-drop-empty-day="${dayDate}"] > td`,
+    )
+    if (!empty) return null
+    const { top, left, width } = empty.getBoundingClientRect()
+    return { dayDate, index: 0, lineY: top, left, width }
+  }
 
-          const bounds = emptyRow.getBoundingClientRect()
-          return [{ index: 0, lineY: bounds.top }]
-        })()
-
-  return landingZones.reduce<SpreadsheetDropTarget | null>((nearest, zone) => {
-    const candidate = { dayDate, ...zone }
-    return !nearest || Math.abs(candidate.lineY - clientY) < Math.abs(nearest.lineY - clientY)
-      ? candidate
-      : nearest
-  }, null)
+  const { left, width } = cells[0]
+  const lines = [cells[0].top, ...cells.map(({ bottom }) => bottom)]
+  const index = lines.reduce(
+    (nearest, y, i) => (Math.abs(y - clientY) < Math.abs(lines[nearest] - clientY) ? i : nearest),
+    0,
+  )
+  return { dayDate, index, lineY: lines[index], left, width }
 }
 
 export function setSpreadsheetDragData(

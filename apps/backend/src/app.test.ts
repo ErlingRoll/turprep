@@ -1275,6 +1275,11 @@ test("activity time updates keep Google Maps-only activities valid", async () =>
     endTime: "18:00",
     googleMapsUrl: "https://maps.app.goo.gl/UqkAP8Bc5mx1tcVq6",
     placeName: "Oslo Camping",
+    latitude: 59.915,
+    longitude: 10.747,
+    priceAmount: 125,
+    priceCurrency: "NOK",
+    website: "https://example.com/oslo-camping",
   }
 
   const response = await request(
@@ -1295,6 +1300,11 @@ test("activity time updates keep Google Maps-only activities valid", async () =>
   assert.equal(response.status, 200)
   assert.equal(response.body.startTime, "15:00")
   assert.equal(response.body.googleMapsUrl, googleMapsActivity.googleMapsUrl)
+  assert.equal(response.body.latitude, googleMapsActivity.latitude)
+  assert.equal(response.body.longitude, googleMapsActivity.longitude)
+  assert.equal(response.body.priceAmount, googleMapsActivity.priceAmount)
+  assert.equal(response.body.priceCurrency, googleMapsActivity.priceCurrency)
+  assert.equal(response.body.website, googleMapsActivity.website)
 })
 
 test("authenticated users can reorder activities in one request", async () => {

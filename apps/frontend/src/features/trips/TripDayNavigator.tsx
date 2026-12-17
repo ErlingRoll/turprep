@@ -26,7 +26,7 @@ export function TripDayNavigator({
   const { t } = useTranslation()
 
   return (
-    <aside className="hidden self-start lg:block">
+    <aside className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] self-start overflow-y-auto rounded-2xl lg:block">
       <div className="rounded-2xl border border-border-card bg-page p-3">
         <div className="flex items-center justify-between gap-2 px-2 py-2">
           <h4 className="text-sm font-semibold text-brand">{t("tripDetails.dayNavigator")}</h4>
@@ -40,8 +40,8 @@ export function TripDayNavigator({
         </div>
         <div className="mt-1 grid gap-1">
           {days.map((day) => {
-            const isActive = day.date === selectedDay.date
             const isChecked = selectedDayDates.includes(day.date)
+            const isActive = isChecked && day.date === selectedDay.date
             const hasHousing = housingStays.some(
               (stay) =>
                 (includeBackupHousing || !stay.isBackup) &&

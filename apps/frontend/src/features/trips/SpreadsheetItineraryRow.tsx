@@ -7,10 +7,11 @@ import {
   TripItemPreference,
   TripItemPreferenceDistribution,
 } from "../../components/TripItemPreference"
+import { getDateLocale } from "../../i18n"
 import { formatDate } from "../../lib/date-format"
 import { getDayItemTitle } from "../../lib/activity-format"
 import type { TripItemPreferenceValue, TripItemType } from "@turprep/models"
-import { SpreadsheetCell } from "./SpreadsheetCell"
+import { SpreadsheetCell, SpreadsheetColumns } from "./SpreadsheetCell"
 import { SpreadsheetItemActions } from "./SpreadsheetItemActions"
 import type { EditableField, ItemDraft, ItineraryRow } from "./spreadsheet-types"
 
@@ -31,11 +32,7 @@ type SpreadsheetItineraryRowProps = {
   userId: string
   preferences: TripDetail["preferences"]
   itineraryColumnCount: number
-  onStartEditing: (
-    type: ItineraryRow["type"],
-    item: Activity | Meal,
-    field: EditableField,
-  ) => void
+  onStartEditing: (type: ItineraryRow["type"], item: Activity | Meal, field: EditableField) => void
   onUpdateDraft: Dispatch<SetStateAction<ItemDraft | null>>
   onSaveField: (
     type: ItineraryRow["type"],
@@ -44,10 +41,7 @@ type SpreadsheetItineraryRowProps = {
     nextDraft?: ItemDraft,
   ) => void
   onCancelEditing: () => void
-  onSetPendingDeletion: (deletion: {
-    item: Activity | Meal
-    type: ItineraryRow["type"]
-  }) => void
+  onSetPendingDeletion: (deletion: { item: Activity | Meal; type: ItineraryRow["type"] }) => void
   onSaveGoogleMapsUrl: (
     type: ItineraryRow["type"],
     item: Activity | Meal,
@@ -61,11 +55,7 @@ type SpreadsheetItineraryRowProps = {
     itemId: string,
     value: TripItemPreferenceValue | null,
   ) => void
-  onDragStart: (
-    event: DragEvent<HTMLTableRowElement>,
-    dayDate: string,
-    row: ItineraryRow,
-  ) => void
+  onDragStart: (event: DragEvent<HTMLTableRowElement>, dayDate: string, row: ItineraryRow) => void
   onDragOver: (event: DragEvent<HTMLTableRowElement>, dayDate: string) => void
   onDragEnd: () => void
   onDrop: (event: DragEvent<HTMLTableRowElement>) => Promise<void>
@@ -103,11 +93,15 @@ export function SpreadsheetItineraryRow({
   onDragEnd,
   onDrop,
 }: SpreadsheetItineraryRowProps) {
-  const { t } = useTranslation()
-  const innerColumnCount = 5 + (showPrice ? 2 : 0) + (showWebsite ? 1 : 0)
-  const timeValue = item.startTime ?? item.endTime ?? ""
-  const isWholeDay = timeValue === ""
-  const timeDisplay = isWholeDay ? t("spreadsheet.allDay") : timeValue
+  const { t, i18n } = useTranslation()
+  const locale = getDateLocale(i18n.language)
+  const timeDisplay = item.startTime ?? (item.endTime ? "–" : t("spreadsheet.allDay"))
+  const date = dateLabel === undefined ? dayDate : item.tripDate
+  const shortDate = date
+    ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(
+        new Date(date),
+      )
+    : dateLabel
 
   function renderActions(field: EditableField) {
     return (
@@ -128,9 +122,7 @@ export function SpreadsheetItineraryRow({
         >
           {t("common.cancel")}
         </button>
-        {saveError && (
-          <p className="basis-full text-xs text-error">{saveError}</p>
-        )}
+        {saveError && <p className="basis-full text-xs text-error">{saveError}</p>}
       </div>
     )
   }
@@ -152,7 +144,9 @@ export function SpreadsheetItineraryRow({
   return (
     <Fragment>
       <tr
-        className="group bg-surface hover:bg-surface-soft"
+        className="group scroll-mt-22 bg-surface hover:bg-surface-soft focus:bg-surface-muted focus:outline-2 focus:-outline-offset-2 focus:outline-brand"
+        id={`${type}-${item.id}`}
+        tabIndex={-1}
         data-drop-day={dayDate}
         data-drop-item-index={itemIndex}
         draggable={!activeField && !isHousingEditing}
@@ -161,31 +155,44 @@ export function SpreadsheetItineraryRow({
         onDragStart={(event) => onDragStart(event, dayDate, { item, type })}
         onDrop={(event) => void onDrop(event)}
       >
-        <td
-          className="relative border-b-0 p-0"
-          colSpan={itineraryColumnCount}
-        >
-          <table className="min-w-full table-fixed border-collapse text-left">
-            <colgroup>
-              <col className="w-30" />
-              <col className="w-56" />
-              <col className="w-16" />
-              <col className="w-16" />
-              {showPrice && (
-                <>
-                  <col className="w-16" />
-                  <col className="w-16" />
-                </>
-              )}
-              {showWebsite && <col className="w-32" />}
-              <col />
-            </colgroup>
+        <td className="relative border-b-0 p-0" colSpan={itineraryColumnCount}>
+          <table className="w-full table-fixed border-collapse text-left">
+            <SpreadsheetColumns details={showPrice || showWebsite} />
             <tbody>
-              <tr className="group-hover:bg-surface-soft">
-                <SpreadsheetCell className="border-b-0 text-base font-semibold text-brand">
-                  {dateLabel ?? formatDate(item.tripDate ?? dayDate)}
+              <tr>
+                <SpreadsheetCell>
+                  <div
+                    className="flex cursor-grab items-center gap-2 active:cursor-grabbing"
+                    title={t("spreadsheet.drag")}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-faint group-hover:text-brand"
+                      viewBox="0 0 16 16"
+                      fill="currentColor"
+                    >
+                      <circle cx="5" cy="3" r="1.4" />
+                      <circle cx="11" cy="3" r="1.4" />
+                      <circle cx="5" cy="8" r="1.4" />
+                      <circle cx="11" cy="8" r="1.4" />
+                      <circle cx="5" cy="13" r="1.4" />
+                      <circle cx="11" cy="13" r="1.4" />
+                    </svg>
+                    <div className="min-w-0 text-xs">
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <span
+                          aria-hidden="true"
+                          className={`size-2 shrink-0 rounded-full ${type === "activity" ? "bg-type-activity" : "bg-type-meal"}`}
+                        />
+                        {t(`spreadsheet.${type}`)}
+                      </p>
+                      <p className="mt-0.5 text-muted" title={dateLabel ?? formatDate(dayDate)}>
+                        {shortDate}
+                      </p>
+                    </div>
+                  </div>
                 </SpreadsheetCell>
-                <SpreadsheetCell className="border-b-0 text-base font-semibold">
+                <SpreadsheetCell className="font-semibold">
                   {activeField === "title" && draft ? (
                     <>
                       <input
@@ -197,17 +204,19 @@ export function SpreadsheetItineraryRow({
                             current ? { ...current, title: event.target.value } : current,
                           )
                         }
+                        maxLength={200}
+                        onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing || isSaving) return
+                          if (event.key === "Escape") onCancelEditing()
+                          if (event.key === "Enter") onSaveField(type, item, "title")
+                        }}
                         value={draft.title}
                       />
                       {renderActions("title")}
                     </>
                   ) : (
                     <button
-                      className={`w-full cursor-text text-left text-on-surface underline decoration-2 underline-offset-4 transition hover:text-brand ${
-                        type === "activity"
-                          ? "decoration-type-activity"
-                          : "decoration-type-meal"
-                      }`}
+                      className="w-full cursor-text break-words text-left font-semibold text-on-surface transition hover:text-brand hover:underline hover:underline-offset-4"
                       onClick={() => onStartEditing(type, item, "title")}
                       type="button"
                     >
@@ -215,7 +224,7 @@ export function SpreadsheetItineraryRow({
                     </button>
                   )}
                 </SpreadsheetCell>
-                <SpreadsheetCell className="border-b-0">
+                <SpreadsheetCell className="tabular-nums">
                   {activeField === "startTime" && draft ? (
                     <>
                       <TimePicker
@@ -237,13 +246,12 @@ export function SpreadsheetItineraryRow({
                         showLabel={false}
                         value={draft.startTime}
                       />
-                      {saveError && (
-                        <p className="mt-2 text-xs text-error">{saveError}</p>
-                      )}
+                      {saveError && <p className="mt-2 text-xs text-error">{saveError}</p>}
                     </>
                   ) : (
                     <button
-                      className="w-full cursor-text text-left transition hover:text-brand"
+                      aria-label={`${t("spreadsheet.start")} ${timeDisplay}`}
+                      className="w-full rounded text-left text-sm text-muted hover:bg-surface-muted hover:text-brand"
                       onClick={() => onStartEditing(type, item, "startTime")}
                       type="button"
                     >
@@ -251,7 +259,7 @@ export function SpreadsheetItineraryRow({
                     </button>
                   )}
                 </SpreadsheetCell>
-                <SpreadsheetCell className="border-b-0">
+                <SpreadsheetCell className="tabular-nums">
                   {activeField === "endTime" && draft ? (
                     <>
                       {!draft.allDay && (
@@ -273,38 +281,38 @@ export function SpreadsheetItineraryRow({
                           value={draft.endTime}
                         />
                       )}
-                      {saveError && (
-                        <p className="mt-2 text-xs text-error">{saveError}</p>
-                      )}
+                      {saveError && <p className="mt-2 text-xs text-error">{saveError}</p>}
                     </>
-                  ) : (
-                    isWholeDay ? null : (
-                      <button
-                        className="w-full cursor-text text-left transition hover:text-brand"
-                        onClick={() => onStartEditing(type, item, "endTime")}
-                        type="button"
-                      >
-                        {item.endTime}
-                      </button>
-                    )
-                  )}
+                  ) : item.startTime || item.endTime ? (
+                    <button
+                      aria-label={`${t("spreadsheet.end")} ${item.endTime ?? ""}`}
+                      className="w-full rounded text-left text-muted hover:bg-surface-muted hover:text-brand"
+                      onClick={() => onStartEditing(type, item, "endTime")}
+                      type="button"
+                    >
+                      {item.endTime ?? "–"}
+                    </button>
+                  ) : null}
                 </SpreadsheetCell>
-                {showPrice && (
-                  <>
-                    <SpreadsheetCell className="border-b-0">
-                      {item.priceAmount}
-                    </SpreadsheetCell>
-                    <SpreadsheetCell className="border-b-0">
-                      {item.priceCurrency}
-                    </SpreadsheetCell>
-                  </>
-                )}
-                {showWebsite && (
-                  <SpreadsheetCell className="border-b-0">
-                    {item.website}
+                {(showPrice || showWebsite) && (
+                  <SpreadsheetCell className="text-xs text-muted">
+                    {showPrice && item.priceAmount !== null && item.priceCurrency && (
+                      <p className="break-words tabular-nums">
+                        {new Intl.NumberFormat(locale, {
+                          style: "currency",
+                          currency: item.priceCurrency,
+                          currencyDisplay: "code",
+                        }).format(item.priceAmount)}
+                      </p>
+                    )}
+                    {showWebsite && item.website && (
+                      <p className="line-clamp-2 break-all" title={item.website}>
+                        {item.website}
+                      </p>
+                    )}
                   </SpreadsheetCell>
                 )}
-                <SpreadsheetCell className="border-b-0">
+                <SpreadsheetCell>
                   <div className="flex items-start justify-end gap-2 pr-2">
                     <TripItemPreference
                       compact
@@ -327,10 +335,10 @@ export function SpreadsheetItineraryRow({
                   </div>
                 </SpreadsheetCell>
               </tr>
-              <tr className="group-hover:bg-surface-soft">
+              <tr>
                 <td
                   className="border-b border-border-divider px-3 pb-2 pt-0 text-sm"
-                  colSpan={innerColumnCount}
+                  colSpan={itineraryColumnCount}
                 >
                   {activeField === "notes" && draft ? (
                     <>
@@ -343,6 +351,15 @@ export function SpreadsheetItineraryRow({
                             current ? { ...current, notes: event.target.value } : current,
                           )
                         }
+                        maxLength={2000}
+                        onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing || isSaving) return
+                          if (event.key === "Escape") onCancelEditing()
+                          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                            event.preventDefault()
+                            onSaveField(type, item, "notes")
+                          }
+                        }}
                         value={draft.notes}
                       />
                       {renderActions("notes")}
@@ -350,7 +367,7 @@ export function SpreadsheetItineraryRow({
                   ) : (
                     <button
                       aria-label={t("spreadsheet.notes")}
-                      className={`inline-block max-w-full min-h-5 cursor-text whitespace-pre-wrap break-words text-left transition hover:text-brand ${
+                      className={`inline-block max-w-full min-h-5 cursor-text whitespace-pre-wrap break-words text-left text-sm transition hover:text-brand hover:underline hover:underline-offset-4 ${
                         item.notes?.trim() ? "text-on-surface" : "text-muted"
                       }`}
                       onClick={() => onStartEditing(type, item, "notes")}

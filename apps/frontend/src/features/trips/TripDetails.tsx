@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react"
+import { useMapLinkDraft } from "./useMapLinkDraft"
 import { useTranslation } from "react-i18next"
 import {
   createActivity,
@@ -26,7 +27,6 @@ import {
   getDayItemTitle,
   type DayItem,
 } from "../../lib/activity-format"
-import { LoadingCover } from "../../components/LoadingCover"
 import { ConfirmDialog } from "../../components/ConfirmDialog"
 import { getDefaultCurrency } from "../../lib/currency"
 import { TripAuxiliaryDetails } from "./TripAuxiliaryDetails"
@@ -38,7 +38,7 @@ import { DayItemList } from "./DayItemList"
 import { MoveDayItemForm } from "./MoveDayItemForm"
 import { TripDayCard } from "./TripDayCard"
 import { TripDayNavigator } from "./TripDayNavigator"
-import { TripDetailsHeader } from "./TripDetailsHeader"
+import { SettingsIcon } from "../../components/SettingsIcon"
 import { TripMap, type TripMapMarker } from "./TripMap"
 import { TripMapMarkerDetails } from "./TripMapMarkerDetails"
 import { MobileDayPager } from "./MobileDayPager"
@@ -51,9 +51,7 @@ import type { TripItemPreferenceValue, TripItemType } from "@turprep/models"
 
 type TripDetailsProps = {
   accessToken: string
-  trip: TripDetail | null
-  isLoading: boolean
-  error: string | null
+  trip: TripDetail
   onTripUpdated: (trip: TripDetail) => void
   onTripDeleted: (trip: TripDetail) => Promise<void>
   userId: string
@@ -87,8 +85,6 @@ function shiftTime(value: string, hours: number) {
 export function TripDetails({
   accessToken,
   trip,
-  isLoading,
-  error,
   onTripUpdated,
   onTripDeleted,
   userId,
@@ -99,7 +95,7 @@ export function TripDetails({
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [title, setTitle] = useState("")
-  const [googleMapsUrl, setGoogleMapsUrl] = useState("")
+  const { googleMapsUrl, setGoogleMapsUrl, resetMapLink, mapLinkChanges } = useMapLinkDraft()
   const [notes, setNotes] = useState("")
   const [startTime, setStartTime] = useState("")
   const [endTime, setEndTime] = useState("")
@@ -252,22 +248,6 @@ export function TripDetails({
     tripId: trip?.id,
   })
 
-  if (isLoading) {
-    return <LoadingCover message={t("common.loadingTrip")} />
-  }
-
-  if (error) {
-    return <p className="mt-6 text-sm text-error">{error}</p>
-  }
-
-  if (!trip) {
-    return (
-      <p className="mt-6 rounded-2xl border border-dashed border-border-dashed p-6 text-sm text-muted">
-        {t("tripDetails.selectTrip")}
-      </p>
-    )
-  }
-
   const currentTrip = trip
   const currencies =
     currentTrip.acceptedCurrencies.length > 0
@@ -409,7 +389,7 @@ export function TripDetails({
 
   function resetActivityForm() {
     setTitle("")
-    setGoogleMapsUrl("")
+    resetMapLink()
     setNotes("")
     setStartTime("")
     setEndTime("")
@@ -440,7 +420,7 @@ export function TripDetails({
     setEditingItemType("activity")
     setEditingItemId(activity.id)
     setTitle(activity.title ?? "")
-    setGoogleMapsUrl(activity.googleMapsUrl ?? "")
+    resetMapLink(activity.googleMapsUrl ?? "")
     setNotes(activity.notes ?? "")
     setStartTime(activity.startTime ?? "")
     setEndTime(activity.endTime ?? "")
@@ -454,7 +434,7 @@ export function TripDetails({
     setEditingItemType("meal")
     setEditingItemId(meal.id)
     setTitle(meal.title ?? "")
-    setGoogleMapsUrl(meal.googleMapsUrl ?? "")
+    resetMapLink(meal.googleMapsUrl ?? "")
     setNotes(meal.notes ?? "")
     setStartTime(meal.startTime ?? "")
     setEndTime(meal.endTime ?? "")
@@ -1031,14 +1011,19 @@ export function TripDetails({
         : []
       const rowKey =
         editingItemId && editingItemType ? `${editingItemType}:${editingItemId}` : null
-      const resolvedEndTime = allDay
-        ? null
-        : getCollisionSafeEndTime(
-            targetRows,
-            startTime || null,
-            endTime || null,
-            rowKey,
-          )
+      const previous = targetRows.find(
+        (row) => row.type === editingItemType && row.item.id === editingItemId,
+      )?.item
+      const timeChanged =
+        !previous ||
+        previous.allDay !== allDay ||
+        previous.startTime !== (allDay ? null : startTime || null) ||
+        previous.endTime !== (allDay ? null : endTime || null)
+      const resolvedEndTime = !timeChanged
+        ? previous.endTime
+        : allDay
+          ? null
+          : getCollisionSafeEndTime(targetRows, startTime || null, endTime || null, rowKey)
       const input = {
         tripDate: date,
         isBackup: false,
@@ -1047,14 +1032,7 @@ export function TripDetails({
         endTime: resolvedEndTime,
         allDay,
         notes,
-        googleMapsUrl: normalizedGoogleMapsUrl || null,
-        placeName: null,
-        placeAddress: null,
-        latitude: null,
-        longitude: null,
-        priceAmount: null,
-        priceCurrency: null,
-        website: null,
+        ...mapLinkChanges,
       }
       let nextTrip: TripDetail
       let savedItem: DayItem
@@ -1062,11 +1040,7 @@ export function TripDetails({
       if (editingItemType === "meal") {
         const meal = editingItemId
           ? await updateMeal(accessToken, currentTrip.id, editingItemId, input)
-          : await createMeal(accessToken, currentTrip.id, {
-              ...input,
-              allDay: allDay,
-              notes,
-            })
+          : await createMeal(accessToken, currentTrip.id, input)
 
         savedItem = meal
         nextTrip = {
@@ -1102,9 +1076,9 @@ export function TripDetails({
         }
       }
 
-      const shouldReorderItem =
-        editingItemId !== null ||
-        (editingItemType === "activity" && getDayItemTime(savedItem) === null)
+      const shouldReorderItem = editingItemId
+        ? timeChanged
+        : editingItemType === "activity" && getDayItemTime(savedItem) === null
       const targetDay = nextTrip.days.find((day) => day.date === date)
 
       if (shouldReorderItem && targetDay) {
@@ -1329,12 +1303,7 @@ export function TripDetails({
   }
 
   return (
-    <div className="mt-6">
-      <TripDetailsHeader
-        onToggleSettings={() => setShowSettings((current) => !current)}
-        showSettings={showSettings}
-        trip={trip}
-      />
+    <div>
       {showSettings && (
         <TripSettings
           accessToken={accessToken}
@@ -1349,7 +1318,7 @@ export function TripDetails({
           {activityError}
         </p>
       )}
-      <div className="mt-4 pb-24 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)_minmax(22rem,32rem)] lg:items-start lg:gap-5 lg:pb-0">
+      <div className="pt-1 pb-24 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)_minmax(22rem,32rem)] lg:items-start lg:gap-5 lg:pb-0">
         <TripDayNavigator
           days={trip.days}
           housingStays={trip.housingStays}
@@ -1361,13 +1330,13 @@ export function TripDetails({
         />
 
         <div className="min-w-0">
-          <div className="sticky top-3 z-20 mb-4 lg:static">
+          <div className="sticky top-0 z-20 flex items-center gap-2 bg-page py-2 lg:static lg:block">
             <label className="sr-only" htmlFor="mobile-planner-view">
               {t("tripDetails.plannerView")}
             </label>
             <select
               aria-label={t("tripDetails.plannerView")}
-              className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-semibold text-on-surface shadow-card outline-none focus:border-brand lg:hidden"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 text-base font-medium text-on-surface focus:border-brand lg:hidden"
               id="mobile-planner-view"
               onChange={(event) => handlePlannerViewChange(event.target.value)}
               value={showMobileHousing ? "housing" : plannerTab}
@@ -1377,6 +1346,18 @@ export function TripDetails({
               <option value="meals">{t("tripDetails.meals")}</option>
               <option value="housing">{t("tripDetails.housing")}</option>
             </select>
+            <button
+              aria-expanded={showSettings}
+              aria-label={t("tripDetails.settings")}
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-surface text-brand hover:bg-surface-soft lg:hidden"
+              onClick={() => {
+                setShowSettings((current) => !current)
+                window.scrollTo(0, 0)
+              }}
+              type="button"
+            >
+              <SettingsIcon />
+            </button>
             <div className="hidden rounded-xl bg-surface-muted p-1 lg:grid lg:grid-cols-3">
               {(["all", "activities", "meals"] as const).map((tab) => (
                 <button

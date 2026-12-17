@@ -37,6 +37,8 @@ export type SpreadsheetDropTarget = {
   dayDate: string
   index: number
   lineY: number
+  left: number
+  width: number
 }
 
 export type SpreadsheetPendingDeletion =

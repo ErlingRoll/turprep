@@ -13,7 +13,7 @@ function getSupabaseConfig() {
   }
 }
 
-function getStoredPersistencePreference(): boolean {
+export function getStoredPersistencePreference(): boolean {
   return (
     readMigratedStorageValue(persistencePreferenceKey, storageKeys.legacyRememberSession) !==
     "false"

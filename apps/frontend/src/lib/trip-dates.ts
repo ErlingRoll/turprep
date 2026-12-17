@@ -13,3 +13,11 @@ export function getTripDurationMessage(startDate: string, endDate: string) {
     ? i18n.t("errors.tripTooLong", { maxDays: MAX_TRIP_DAYS })
     : null
 }
+
+/** Calendar date on the viewer's device, without shifting planned wall-clock times. */
+export function getLocalDate() {
+  const now = new Date()
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+    .toISOString()
+    .slice(0, 10)
+}

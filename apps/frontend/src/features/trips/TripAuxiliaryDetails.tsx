@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useMapLinkDraft } from "./useMapLinkDraft"
 import { useTranslation } from "react-i18next"
 import {
   createHousingStay,
@@ -79,7 +80,7 @@ export function TripAuxiliaryDetails({
   const [formMode, setFormMode] = useState<FormMode>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState("")
-  const [googleMapsUrl, setGoogleMapsUrl] = useState("")
+  const { googleMapsUrl, setGoogleMapsUrl, resetMapLink, mapLinkChanges } = useMapLinkDraft()
   const [checkIn, setCheckIn] = useState(trip.startDate)
   const [checkOut, setCheckOut] = useState(shiftDate(trip.endDate, 1))
   const [notes, setNotes] = useState("")
@@ -93,7 +94,7 @@ export function TripAuxiliaryDetails({
     setFormMode(null)
     setEditingId(null)
     setName("")
-    setGoogleMapsUrl("")
+    resetMapLink()
     setCheckIn(trip.startDate)
     setCheckOut(shiftDate(trip.endDate, 1))
     setNotes("")
@@ -114,13 +115,13 @@ export function TripAuxiliaryDetails({
       setFormMode("housing")
       setEditingId(stay.id)
       setName(stay.name)
-      setGoogleMapsUrl(stay.googleMapsUrl ?? "")
+      resetMapLink(stay.googleMapsUrl ?? "")
       setCheckIn(stay.checkIn ?? trip.startDate)
       setCheckOut(stay.checkOut ?? shiftDate(trip.endDate, 1))
       setNotes(stay.notes ?? "")
       setError(null)
     },
-    [trip.endDate, trip.startDate],
+    [resetMapLink, trip.endDate, trip.startDate],
   )
 
   useEffect(() => {
@@ -161,14 +162,7 @@ export function TripAuxiliaryDetails({
               checkOut,
               isBackup: false,
               notes,
-              googleMapsUrl: normalizedGoogleMapsUrl || null,
-              placeName: null,
-              placeAddress: null,
-              latitude: null,
-              longitude: null,
-              priceAmount: null,
-              priceCurrency: null,
-              website: null,
+              ...mapLinkChanges,
             })
           : await createHousingStay(accessToken, trip.id, {
               name,
@@ -176,14 +170,7 @@ export function TripAuxiliaryDetails({
               checkOut,
               isBackup: false,
               notes,
-              googleMapsUrl: normalizedGoogleMapsUrl || null,
-              placeName: null,
-              placeAddress: null,
-              latitude: null,
-              longitude: null,
-              priceAmount: null,
-              priceCurrency: null,
-              website: null,
+              ...mapLinkChanges,
             })
         onTripUpdated({
           ...trip,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import {
   getGooglePlaceDetails,
@@ -13,6 +13,7 @@ import { formatGooglePriceLevel } from "../../lib/google-place-format"
 import { getErrorMessage } from "../../lib/errors"
 import { loadGoogleMaps } from "../../lib/google-maps"
 import { MobileMenuButton } from "../../components/MobileMenuButton"
+import { Icon } from "../../components/Icon"
 import { useToast } from "../../components/ToastContext"
 import { TripMapSearch } from "./TripMapSearch"
 
@@ -31,6 +32,8 @@ export type TripMapMarker = {
 type TripMapProps = {
   accessToken: string
   markers: TripMapMarker[]
+  /** Refit on a change of itinerary day, preserving manual zoom during edits to that day. */
+  viewportKey?: string
   renderMarkerDetails?: (marker: TripMapMarker) => ReactNode
   renderSuggestionDetails?: (suggestion: GooglePlaceSuggestion) => ReactNode
   renderSearchResultDetails?: (
@@ -364,6 +367,7 @@ function formatGoogleValue(value: string) {
 export function TripMap({
   accessToken,
   markers,
+  viewportKey,
   renderMarkerDetails,
   renderSuggestionDetails,
   renderSearchResultDetails,
@@ -430,13 +434,16 @@ export function TripMap({
   const onFocusMarkerHandledRef = useRef(onFocusMarkerHandled)
   const onSuggestionMarkerClickRef = useRef(onSuggestionMarkerClick)
   const isLocationEditModeRef = useRef(isLocationEditMode)
-  markersRef.current = markers
-  renderMarkerDetailsRef.current = renderMarkerDetails
-  onMarkerClickRef.current = onMarkerClick
-  onMarkerLocationSaveRef.current = onMarkerLocationSave
-  onFocusMarkerHandledRef.current = onFocusMarkerHandled
-  onSuggestionMarkerClickRef.current = onSuggestionMarkerClick
-  isLocationEditModeRef.current = isLocationEditMode
+  // Keep the map's event handlers in sync with committed UI, including day switches.
+  useLayoutEffect(() => {
+    markersRef.current = markers
+    renderMarkerDetailsRef.current = renderMarkerDetails
+    onMarkerClickRef.current = onMarkerClick
+    onMarkerLocationSaveRef.current = onMarkerLocationSave
+    onFocusMarkerHandledRef.current = onFocusMarkerHandled
+    onSuggestionMarkerClickRef.current = onSuggestionMarkerClick
+    isLocationEditModeRef.current = isLocationEditMode
+  })
 
   useEffect(() => {
     if (!containerRef.current) {
@@ -502,6 +509,27 @@ export function TripMap({
       setIsMapReady(false)
     }
   }, [t])
+
+  // Dismiss a stale detail panel before the next day is laid out and fitted.
+  if (
+    viewportKey &&
+    selectedMarker &&
+    !markers.some(
+      (marker) =>
+        marker.date === selectedMarker.date &&
+        marker.type === selectedMarker.type &&
+        marker.id === selectedMarker.id,
+    )
+  ) {
+    setSelectedMarker(null)
+  }
+  if (viewportKey && isMobileOpen && markers.length === 0) {
+    setIsMobileOpen(false)
+  }
+
+  useEffect(() => {
+    hasFittedMarkerViewportRef.current = false
+  }, [viewportKey])
 
   useEffect(() => {
     const map = mapRef.current
@@ -596,7 +624,7 @@ export function TripMap({
       map.setCenter(center)
       map.setZoom(zoom)
     }
-  }, [isMapReady, markers])
+  }, [isMapReady, markers, viewportKey])
 
   useEffect(() => {
     const map = mapRef.current
@@ -1218,8 +1246,8 @@ export function TripMap({
     <>
       <button
         aria-expanded={isMobileOpen}
-        className={`fixed bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-full bg-brand px-5 py-3 text-sm font-semibold text-on-brand shadow-card ${
-          fullScreen ? "hidden" : "lg:hidden"
+        className={`fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] right-3 z-[61] size-11 place-items-center rounded-xl bg-brand-surface text-on-brand ${
+          fullScreen || isMobileOpen || (viewportKey && !markers.length) ? "hidden" : "mobile-map-toggle grid lg:hidden"
         }`}
         onClick={() => {
           if (markerDetailsCloseTimeoutRef.current !== null) {
@@ -1232,7 +1260,8 @@ export function TripMap({
         }}
         type="button"
       >
-        {t("tripMap.open")}
+        <Icon name="map" />
+        <span className="sr-only">{t("tripMap.open")}</span>
       </button>
       <section
         className={
@@ -1248,8 +1277,8 @@ export function TripMap({
         <div
           className={
             fullScreen
-              ? `absolute top-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-1.5 rounded-xl bg-surface/95 p-4 shadow-card backdrop-blur-sm transition-[left] duration-200 lg:min-w-[30rem] ${
-                  hasDesktopDetailsPanel ? "left-[20.75rem]" : "left-3"
+              ? `absolute top-3 left-3 z-20 flex max-h-[50dvh] max-w-[calc(100%-1.5rem)] flex-col gap-1.5 overflow-y-auto rounded-xl bg-surface/95 p-3 shadow-card backdrop-blur-sm transition-[left] duration-200 lg:max-h-none lg:min-w-[30rem] lg:p-4 ${
+                  hasDesktopDetailsPanel ? "lg:left-[20.75rem]" : ""
                 }`
               : "hidden shrink-0 items-center justify-between gap-3 px-1 lg:flex"
           }
@@ -1382,7 +1411,7 @@ export function TripMap({
               <div
                 className={`absolute z-10 max-w-64 rounded-lg bg-surface/95 px-3 py-2 text-xs text-on-surface shadow-card transition-[left] duration-200 ${
                   fullScreen
-                    ? `top-32 ${hasDesktopDetailsPanel ? "left-[20.75rem]" : "left-3"}`
+                    ? `bottom-12 left-3 lg:bottom-auto lg:top-56 ${hasDesktopDetailsPanel ? "lg:left-[20.75rem]" : ""}`
                     : "left-3 top-14"
                 }`}
               >
@@ -1416,7 +1445,7 @@ export function TripMap({
             {fullScreen && onSuggestionModeToggle && (
               <button
                 aria-pressed={suggestionMode}
-                className={`absolute right-3 top-3 z-10 rounded-lg px-3 py-2 text-xs font-semibold shadow-card ${
+                className={`absolute right-3 top-3 z-10 hidden rounded-lg px-3 py-2 text-xs font-semibold shadow-card lg:block ${
                   suggestionMode
                     ? "bg-brand-surface text-on-brand"
                     : "bg-surface text-on-surface hover:bg-surface-muted"
@@ -1429,7 +1458,7 @@ export function TripMap({
                   : t("suggestionHelper.open")}
               </button>
             )}
-            {markers.length === 0 && (
+            {!mapLoadError && markers.length === 0 && (
               <div
                 className={`absolute inset-0 grid place-items-center bg-surface-muted/80 p-6 text-center text-sm text-muted ${
                   suggestionMode ? "pointer-events-none" : ""
@@ -1488,7 +1517,7 @@ export function TripMap({
             </div>
           )}
         </div>
-        <div className="fixed bottom-20 right-3 z-[70] lg:hidden">
+        {!fullScreen && <div className="fixed bottom-20 right-3 z-[70] lg:hidden">
           <MobileMenuButton
             closeLabel={t("tripMap.close")}
             isOpen
@@ -1501,7 +1530,7 @@ export function TripMap({
             openLabel={t("tripMap.close")}
             showOnDesktop
           />
-        </div>
+        </div>}
       </section>
       {(selectedMarker && renderMarkerDetails) || (activeSuggestion && renderSuggestionDetails) ? (
         <div className="pointer-events-none fixed inset-0 z-[60] p-3 lg:hidden">

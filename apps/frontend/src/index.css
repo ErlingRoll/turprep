@@ -2,6 +2,7 @@
 @import "tailwindcss";
 
 :root {
+  --app-header-height: 4.5rem;
   font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -10,8 +11,11 @@
 }
 
 @theme {
-  --color-page: #f5f1ea;
-  --color-surface: #faf8f3;
+  --font-display: "DM Serif Display", Georgia, serif;
+  --color-gold-light: #ffc895;
+  --color-poster: #163f3e;
+  --color-page: #f7f6f0;
+  --color-surface: #fffefa;
   --color-surface-soft: #f0f5ed;
   --color-surface-muted: #e6eee3;
   --color-surface-inset: #eee8dd;
@@ -25,7 +29,7 @@
   --color-brand-surface: #274b48;
   --color-brand-surface-hover: #1c3b38;
   --color-accent: #d06f4c;
-  --color-accent-text: #d06f4c;
+  --color-accent-text: #a54d2c;
   --color-gold: #e5b76b;
   --color-gold-text: #9b6b24;
   --color-ink: #27302f;
@@ -34,8 +38,8 @@
   --color-input-ink: #27302f;
   --color-on-brand: #f9f5ed;
   --color-on-accent: #fff8f3;
-  --color-muted: #69726c;
-  --color-faint: #8b918b;
+  --color-muted: #5e6964;
+  --color-faint: #707974;
   --color-disabled: #c4c4bd;
   --color-error: #9b4e36;
   --color-error-strong: #b42318;
@@ -70,7 +74,7 @@
   --color-surface-muted-hover: #e6eee3;
   --color-surface-soft-hover: #d9e8d9;
   --color-google-blue: #4285f4;
-  --shadow-card: 0 20px 60px rgb(39 75 72 / 0.1);
+  --shadow-card: 0 2px 4px rgb(39 75 72 / 0.03), 0 10px 32px rgb(39 75 72 / 0.07);
   --shadow-popover: 0 16px 40px rgb(39 75 72 / 0.16);
   --shadow-popover-wide: 0 12px 30px rgb(39 75 72 / 0.14);
   --shadow-bottom-sheet: 0 -16px 40px rgb(39 75 72 / 0.16);
@@ -81,10 +85,29 @@ body {
   background-color: var(--color-page);
 }
 
-button,
-a,
-input {
-  font: inherit;
+/* Keep the day's map shortcut beside the pager, clear of the itinerary. */
+main:has(.mobile-map-toggle) .mobile-day-controls {
+  padding-right: 4rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-focus);
+  outline-offset: 3px;
+}
+
+@media (min-width: 64rem) {
+  html {
+    scroll-padding-top: var(--app-header-height);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 button:not(:disabled),
@@ -240,14 +263,6 @@ button:disabled {
 
 .trip-item-type-housing {
   border-left: 0.25rem solid var(--color-type-housing);
-}
-
-.time-picker-popover {
-  bottom: auto;
-  left: var(--picker-left);
-  right: auto;
-  top: var(--picker-top);
-  width: var(--picker-width);
 }
 
 .toast-dismiss-progress {

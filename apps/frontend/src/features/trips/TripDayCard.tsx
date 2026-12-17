@@ -57,7 +57,7 @@ export function TripDayCard({
 
   return (
     <div
-      className={`rounded-2xl bg-page p-4 ${
+      className={`rounded-2xl bg-page py-3 wrap-anywhere ${
         showDividerOnMobile ? "border-t border-border-divider" : ""
       } ${showDividerOnDesktop ? "lg:border-t lg:border-border-divider" : "lg:border-t-0"} ${
         visibilityClass
@@ -65,18 +65,17 @@ export function TripDayCard({
     >
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="text-xl font-semibold text-brand">{formatDate(day.date)}</p>
-          <p className="text-lg font-bold text-on-surface">
-            {day.title?.trim() && <span className="font-normal">{day.title}</span>}
-          </p>
-          {/* <p className="mt-1 text-sm text-muted">{scheduleSummary}</p> */}
+          <h2 className="font-display text-2xl tracking-tight text-brand">
+            {formatDate(day.date)}
+          </h2>
+          {day.title?.trim() && <p className="mt-1 font-medium text-muted">{day.title}</p>}
           {day.notes?.trim() && (
             <p className="mt-2 whitespace-pre-wrap text-sm text-muted">{day.notes}</p>
           )}
         </div>
         <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
           <button
-            className="rounded-lg px-2 py-1 text-sm font-semibold text-on-surface hover:bg-surface-muted"
+            className="min-h-10 rounded-xl bg-brand-surface px-4 text-sm font-semibold text-on-brand hover:bg-brand-surface-hover disabled:opacity-50"
             disabled={editingItemId !== null}
             onClick={() => {
               if (editingItemId !== null) {

@@ -1,3 +1,4 @@
+import type { z } from "zod"
 import {
   ActivitySchema,
   CreateActivityInputSchema,
@@ -37,9 +38,6 @@ import {
   UpdateTripCurrencySettingsInputSchema,
   UpdateTripItemDetailVisibilityInputSchema,
   type Activity,
-  type CreateActivityInput,
-  type CreateHousingStayInput,
-  type CreateMealInput,
   type GooglePlaceDetails,
   type GooglePlaceSearchInput,
   type GooglePlaceSearchResult,
@@ -472,7 +470,7 @@ export async function updateTrip(
 export async function createHousingStay(
   accessToken: string,
   tripId: string,
-  input: CreateHousingStayInput,
+  input: z.input<typeof CreateHousingStayInputSchema>,
 ): Promise<HousingStay> {
   return HousingStaySchema.parse(
     await request(`/api/trips/${tripId}/housing`, accessToken, {
@@ -509,7 +507,7 @@ export async function deleteHousingStay(
 export async function createMeal(
   accessToken: string,
   tripId: string,
-  input: CreateMealInput,
+  input: z.input<typeof CreateMealInputSchema>,
 ): Promise<Meal> {
   return MealSchema.parse(
     await request(`/api/trips/${tripId}/meals`, accessToken, {
@@ -546,7 +544,7 @@ export async function deleteMeal(
 export async function createActivity(
   accessToken: string,
   tripId: string,
-  input: CreateActivityInput,
+  input: z.input<typeof CreateActivityInputSchema>,
 ): Promise<Activity> {
   return ActivitySchema.parse(
     await request(`/api/trips/${tripId}/activities`, accessToken, {

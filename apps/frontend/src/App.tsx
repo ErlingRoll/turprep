@@ -7,8 +7,6 @@ import { getSupabaseClient, subscribeToSupabaseClientChanges } from "./lib/supab
 import { LoadingCover } from "./components/LoadingCover"
 import { SeoMetadata } from "./components/SeoMetadata"
 import { LoginScreen } from "./features/auth/LoginScreen"
-import { TripAccessRequestScreen } from "./features/trips/TripAccessRequestScreen"
-import { TripDashboard } from "./features/trips/TripDashboard"
 
 function removeEmptyUrlHash() {
   const currentUrl = new URL(window.location.href)
@@ -23,6 +21,14 @@ function LegacySpreadsheetRedirect() {
   return <Navigate replace to={tripId ? `/trips/${tripId}` : "/"} />
 }
 
+const TripDashboard = lazy(() =>
+  import("./features/trips/TripDashboard").then((module) => ({ default: module.TripDashboard })),
+)
+const TripAccess = lazy(() =>
+  import("./features/trips/TripAccessRequestScreen").then((module) => ({
+    default: module.TripAccessRequestScreen,
+  })),
+)
 const FollowPage = lazy(() => import("./features/follow/FollowPage"))
 
 export default function App() {
@@ -122,11 +128,14 @@ function Planner() {
   }
 
   return (
-    <>
+    <Suspense
+      key={session.user.id}
+      fallback={<LoadingCover fullScreen message={t("common.loading")} />}
+    >
       <SeoMetadata />
       <Routes>
         <Route
-          element={<TripAccessRequestScreen accessToken={session.access_token} />}
+          element={<TripAccess accessToken={session.access_token} />}
           path="/trips/:tripId/request-access"
         />
         <Route element={<TripDashboard session={session} />} path="/" />
@@ -137,6 +146,6 @@ function Planner() {
         <Route element={<LegacySpreadsheetRedirect />} path="/trips/:tripId/spreadsheet" />
         <Route element={<Navigate replace to="/" />} path="*" />
       </Routes>
-    </>
+    </Suspense>
   )
 }

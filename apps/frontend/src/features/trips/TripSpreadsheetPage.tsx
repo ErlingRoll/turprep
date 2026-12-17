@@ -1,4 +1,4 @@
-﻿import { Fragment, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react"
+import { Fragment, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import {
@@ -19,19 +19,20 @@ import {
   type TripDetail,
 } from "../../api"
 import { ConfirmDialog } from "../../components/ConfirmDialog"
-import { SettingsIcon } from "../../components/SettingsIcon"
+import { SpreadsheetDayHeader } from "./SpreadsheetDayHeader"
+import { SpreadsheetToolbar } from "./SpreadsheetToolbar"
 import { useToast } from "../../components/ToastContext"
 import { DayItemForm } from "./DayItemForm"
 import { getDateLocale } from "../../i18n"
 import { getDayItemTitle, sortDayItems } from "../../lib/activity-format"
 import { getDefaultCurrency } from "../../lib/currency"
-import { formatDate } from "../../lib/date-format"
 import { getErrorMessage } from "../../lib/errors"
-import { shiftDate } from "../../lib/trip-dates"
+import { getLocalDate, shiftDate } from "../../lib/trip-dates"
 import {
   isAllowedGoogleMapsUrl,
   type TripItemPreferenceValue,
   type TripItemType,
+  type UpdateTripDayInput,
 } from "@turprep/models"
 import {
   moveItemToBackupInTrip,
@@ -40,7 +41,7 @@ import {
   replaceMealInTrip,
 } from "./trip-state"
 import { TripSettings } from "./TripSettings"
-import { SpreadsheetHeaderCell } from "./SpreadsheetCell"
+import { SpreadsheetHeader } from "./SpreadsheetCell"
 import {
   getDraggedItemKey,
   getItineraryRowKey,
@@ -190,11 +191,6 @@ export function TripSpreadsheetPage({
   const [pendingDeletion, setPendingDeletion] = useState<SpreadsheetPendingDeletion | null>(null)
   const [savingPreferenceKey, setSavingPreferenceKey] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [reorderError, setReorderError] = useState<string | null>(null)
-  const [editingDayTitleDate, setEditingDayTitleDate] = useState<string | null>(null)
-  const [dayTitleDraft, setDayTitleDraft] = useState("")
-  const [dayTitleError, setDayTitleError] = useState<string | null>(null)
-  const [isSavingDayTitle, setIsSavingDayTitle] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const tableRef = useRef<HTMLTableElement>(null)
   const dropTargetRef = useRef<SpreadsheetDropTarget | null>(null)
@@ -238,7 +234,14 @@ export function TripSpreadsheetPage({
 
     return rowCounts.slice(startIndex, endIndex).reduce((total, count) => total + count, 0)
   }
-  const itineraryColumnCount = 7 + (showPrice ? 2 : 0) + (showWebsite ? 1 : 0)
+  const itineraryColumnCount = showPrice || showWebsite ? 6 : 5
+  const today = getLocalDate()
+  const weekdayFormatter = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
 
   useEffect(() => {
     if (pendingReorderCountRef.current === 0) {
@@ -246,30 +249,11 @@ export function TripSpreadsheetPage({
     }
   }, [trip])
 
-  useEffect(() => {
-    if (!reorderError) {
-      return
-    }
-
-    addToast(reorderError)
-    setReorderError(null)
-  }, [addToast, reorderError])
-
-  useEffect(() => {
-    if (!saveError || editingFieldKey || housingEditingKey || housingCreateDraft) {
-      return
-    }
-
-    addToast(saveError)
-    setSaveError(null)
-  }, [addToast, editingFieldKey, housingCreateDraft, housingEditingKey, saveError])
-
-  const dropLineBounds = tableRef.current?.getBoundingClientRect()
   const draggedItemKey = draggedItem ? `${draggedItem.itemType}:${draggedItem.itemId}` : null
   const draggedItemSourceIndex = draggedItem
-    ? getItineraryRows(latestTripRef.current, draggedItem.dayDate).findIndex(
+    ? itineraryRows.find(({ day }) => day.date === draggedItem.dayDate)?.rows.findIndex(
         (row) => getItineraryRowKey(row) === draggedItemKey,
-      )
+      ) ?? -1
     : -1
   const isDropLineSuppressed =
     draggedItemSourceIndex >= 0 &&
@@ -282,38 +266,15 @@ export function TripSpreadsheetPage({
     setDropTargetState(nextTarget)
   }
 
-  function startEditingDayTitle(day: TripDetail["days"][number]) {
-    setEditingDayTitleDate(day.date)
-    setDayTitleDraft(day.title ?? "")
-    setDayTitleError(null)
-  }
-
-  function cancelEditingDayTitle() {
-    setEditingDayTitleDate(null)
-    setDayTitleDraft("")
-    setDayTitleError(null)
-  }
-
-  async function saveDayTitle(date: string) {
-    setIsSavingDayTitle(true)
-    setDayTitleError(null)
-
-    try {
-      const updatedDay = await updateTripDay(accessToken, trip.id, date, {
-        title: dayTitleDraft.trim() || null,
-      })
-      onTripUpdated({
-        ...trip,
-        days: trip.days.map((day) =>
-          day.date === date ? { ...day, title: updatedDay.title } : day,
-        ),
-      })
-      cancelEditingDayTitle()
-    } catch (reason: unknown) {
-      setDayTitleError(getErrorMessage(reason))
-    } finally {
-      setIsSavingDayTitle(false)
-    }
+  async function saveDayDetails(date: string, changes: UpdateTripDayInput) {
+    const updated = await updateTripDay(accessToken, trip.id, date, changes)
+    const current = latestTripRef.current
+    onTripUpdated({
+      ...current,
+      days: current.days.map((day) =>
+        day.date === date ? { ...day, title: updated.title, notes: updated.notes } : day,
+      ),
+    })
   }
 
   function startCreatingItem(dayDate: string, itemType: ItineraryRow["type"]) {
@@ -323,7 +284,7 @@ export function TripSpreadsheetPage({
 
     setCreatingDayDate(dayDate)
     setCreatingItemType(itemType)
-    setCreateDraft(getCreateItemDraft())
+    if (creatingDayDate !== dayDate) setCreateDraft(getCreateItemDraft())
     setCreateError(null)
     setCreateGoogleMapsError(null)
   }
@@ -524,7 +485,7 @@ export function TripSpreadsheetPage({
     } catch (reason: unknown) {
       latestTripRef.current = previousTrip
       onTripUpdated(previousTrip)
-      setSaveError(getErrorMessage(reason))
+      addToast(getErrorMessage(reason))
     } finally {
       setIsSaving(false)
     }
@@ -606,7 +567,7 @@ export function TripSpreadsheetPage({
         rolledBackPreferences.push(previousPreference)
       }
       onTripUpdated({ ...latestTripRef.current, preferences: rolledBackPreferences })
-      setSaveError(getErrorMessage(reason))
+      addToast(getErrorMessage(reason))
     } finally {
       pendingPreferenceCountRef.current -= 1
       if (pendingPreferenceCountRef.current === 0) {
@@ -650,7 +611,7 @@ export function TripSpreadsheetPage({
 
       setPendingDeletion(null)
     } catch (reason: unknown) {
-      setSaveError(getErrorMessage(reason))
+      addToast(getErrorMessage(reason))
     } finally {
       setIsSaving(false)
     }
@@ -735,7 +696,6 @@ export function TripSpreadsheetPage({
       itemId: row.item.id,
       itemType: row.type,
     })
-    setReorderError(null)
   }
 
   function handleSpreadsheetDragOver(event: DragEvent<HTMLTableRowElement>, dayDate: string) {
@@ -770,9 +730,8 @@ export function TripSpreadsheetPage({
     queueSpreadsheetReorder({
       accessToken,
       groupDates: new Map(Array.from(rowsByDate.keys()).map((date) => [date, date])),
-      onError: setReorderError,
+      onError: addToast,
       onPendingChange: onReorderPendingChange,
-      onSuccess: () => setReorderError(null),
       onTripUpdated,
       latestTripRef,
       optimisticTrip,
@@ -804,7 +763,7 @@ export function TripSpreadsheetPage({
       currentTrip.days.find((day) =>
         getItineraryRows(currentTrip, day.date).some(
           (row) => getItineraryRowKey(row) === draggedItemKey,
-        ),
+        ) ?? -1,
       )?.date
     const sourceRows = sourceDate ? getItineraryRows(currentTrip, sourceDate) : []
     const sourceIndex = sourceRows.findIndex((row) => getItineraryRowKey(row) === draggedItemKey)
@@ -826,7 +785,7 @@ export function TripSpreadsheetPage({
       return
     }
     if ("error" in reorderResult) {
-      setReorderError(t("spreadsheet.reorderTimeRangeError"))
+      addToast(t("spreadsheet.reorderTimeRangeError"))
       return
     }
 
@@ -835,7 +794,6 @@ export function TripSpreadsheetPage({
       reorderResult.rowsByGroupId,
       reorderResult.timeUpdates,
     )
-    setReorderError(null)
     latestTripRef.current = optimisticTrip
     queueReorder(optimisticTrip, reorderResult.rowsByGroupId, reorderResult.timeUpdates)
     onTripUpdated(optimisticTrip)
@@ -1090,7 +1048,7 @@ export function TripSpreadsheetPage({
       })
       setPendingDeletion(null)
     } catch (reason: unknown) {
-      setSaveError(getErrorMessage(reason))
+      addToast(getErrorMessage(reason))
     } finally {
       setIsSaving(false)
     }
@@ -1230,39 +1188,25 @@ export function TripSpreadsheetPage({
   }
 
   return (
-    <section className="mt-6">
+    <section className="min-w-0">
       <div className="rounded-2xl border border-border-card bg-surface-soft p-4 lg:hidden">
         <p className="font-semibold text-brand">{t("spreadsheet.desktopOnlyTitle")}</p>
         <p className="mt-2 text-sm text-muted">{t("spreadsheet.desktopOnlyDescription")}</p>
       </div>
 
       <div className="hidden lg:block">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-accent-text">
-              {t("spreadsheet.prototype")}
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold text-brand">{t("spreadsheet.itinerary")}</h2>
-            <p className="mt-2 text-sm text-muted">{t("spreadsheet.readOnlyDescription")}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-muted">
-              {t("spreadsheet.tripDates", {
-                start: formatDate(trip.startDate),
-                end: formatDate(trip.endDate),
-              })}
-            </p>
-            <button
-              aria-expanded={showSettings}
-              aria-label={t("tripDetails.settings")}
-              className="grid size-10 place-items-center rounded-xl border border-border bg-surface text-muted transition hover:border-brand hover:text-brand"
-              onClick={() => setShowSettings((current) => !current)}
-              type="button"
-            >
-              <SettingsIcon />
-            </button>
-          </div>
-        </div>
+        <SpreadsheetToolbar
+          housingByDay={housingByDay}
+          itinerary={itineraryRows}
+          onToggleSettings={() => {
+            if (!showSettings) {
+              window.scrollTo({ top: 0 })
+            }
+            setShowSettings((current) => !current)
+          }}
+          showSettings={showSettings}
+          today={today}
+        />
         {showSettings && (
           <TripSettings
             accessToken={accessToken}
@@ -1272,46 +1216,14 @@ export function TripSpreadsheetPage({
             trip={trip}
           />
         )}
-        <div className="relative mt-5 w-full overflow-x-auto">
-          <div className="w-full min-w-0 rounded-2xl border border-border-card bg-surface">
+        <div className={showSettings ? "mt-5" : ""}>
+          <div className="rounded-2xl border border-border-card bg-surface">
             <table
-              className="w-full min-w-[64rem] table-fixed border-collapse text-left"
+              aria-label={t("spreadsheet.itinerary")}
+              className="w-full table-fixed border-collapse text-left"
               ref={tableRef}
             >
-              <colgroup>
-                <col className="w-64" />
-                <col className="w-30" />
-                <col className="w-56" />
-                <col className="w-16" />
-                <col className="w-16" />
-                {showPrice && (
-                  <>
-                    <col className="w-16" />
-                    <col className="w-16" />
-                  </>
-                )}
-                {showWebsite && <col className="w-32" />}
-                <col />
-              </colgroup>
-              <thead className="sticky top-0 z-10 text-xs font-semibold uppercase tracking-wide text-muted">
-                <tr>
-                  <SpreadsheetHeaderCell>{t("spreadsheet.housing")}</SpreadsheetHeaderCell>
-                  <SpreadsheetHeaderCell>{t("spreadsheet.date")}</SpreadsheetHeaderCell>
-                  <SpreadsheetHeaderCell>{t("spreadsheet.title")}</SpreadsheetHeaderCell>
-                  <SpreadsheetHeaderCell>{t("spreadsheet.start")}</SpreadsheetHeaderCell>
-                  <SpreadsheetHeaderCell>{t("spreadsheet.end")}</SpreadsheetHeaderCell>
-                  {showPrice && (
-                    <>
-                      <SpreadsheetHeaderCell>{t("spreadsheet.price")}</SpreadsheetHeaderCell>
-                      <SpreadsheetHeaderCell>{t("spreadsheet.currency")}</SpreadsheetHeaderCell>
-                    </>
-                  )}
-                  {showWebsite && (
-                    <SpreadsheetHeaderCell>{t("spreadsheet.website")}</SpreadsheetHeaderCell>
-                  )}
-                  <SpreadsheetHeaderCell className="w-full">{null}</SpreadsheetHeaderCell>
-                </tr>
-              </thead>
+              <SpreadsheetHeader details={showPrice || showWebsite} housing />
               <tbody>
                 {itineraryRows.map(({ day, rows }, dayIndex) => {
                   const housing = housingByDay[dayIndex]
@@ -1328,13 +1240,15 @@ export function TripSpreadsheetPage({
                   return (
                     <Fragment key={day.date}>
                       <tr
-                        className="bg-page"
+                        className={day.date === today ? "bg-surface-muted" : "bg-page"}
                         onDragOver={(event) => handleSpreadsheetDayDragOver(event, day.date)}
                         onDrop={(event) => void handleSpreadsheetDayDrop(event)}
                       >
                         {startsHousingBlock && (
                           <td
-                            className="border-b border-r border-border-divider bg-surface-soft p-3 align-top"
+                            className="scroll-mt-22 border-b border-r border-border-divider bg-surface-soft p-3 align-top focus:outline-2 focus:-outline-offset-2 focus:outline-brand"
+                            id={housing ? `housing-${housing.id}` : undefined}
+                            tabIndex={housing ? -1 : undefined}
                             rowSpan={getHousingRowSpan(dayIndex)}
                           >
                             <SpreadsheetHousingContent
@@ -1362,92 +1276,19 @@ export function TripSpreadsheetPage({
                           </td>
                         )}
                         <th
-                          className="border-y border-border-divider px-3 py-2 text-left text-sm font-semibold text-brand"
+                          className="scroll-mt-22 border-y border-border-divider px-3 py-2 text-left text-sm font-semibold text-brand focus:outline-2 focus:-outline-offset-2 focus:outline-brand"
+                          id={`day-${day.date}`}
+                          tabIndex={-1}
                           colSpan={itineraryColumnCount}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            {editingDayTitleDate === day.date ? (
-                              <form
-                                className="flex min-w-0 flex-1 flex-wrap items-center gap-0"
-                                onSubmit={(event) => {
-                                  event.preventDefault()
-                                  void saveDayTitle(day.date)
-                                }}
-                              >
-                                <span className="w-30 shrink-0 text-brand">
-                                  {formatDate(day.date)}
-                                </span>
-                                <input
-                                  aria-label={t("tripDetails.dayTitle")}
-                                  autoFocus
-                                  className="w-56 shrink-0 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm font-normal text-on-surface outline-none focus:border-brand"
-                                  disabled={isSavingDayTitle}
-                                  maxLength={200}
-                                  onChange={(event) => setDayTitleDraft(event.target.value)}
-                                  placeholder={t("tripDetails.dayTitlePlaceholder")}
-                                  type="text"
-                                  value={dayTitleDraft}
-                                />
-                                <span className="ml-2 flex gap-2">
-                                  <button
-                                    className="rounded-lg bg-brand-surface px-2 py-1 text-xs font-semibold text-on-brand disabled:opacity-50"
-                                    disabled={isSavingDayTitle}
-                                    type="submit"
-                                  >
-                                    {isSavingDayTitle ? t("common.saving") : t("common.save")}
-                                  </button>
-                                  <button
-                                    className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-muted hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
-                                    disabled={isSavingDayTitle}
-                                    onClick={cancelEditingDayTitle}
-                                    type="button"
-                                  >
-                                    {t("common.cancel")}
-                                  </button>
-                                </span>
-                                {dayTitleError && (
-                                  <p className="basis-full text-xs font-normal text-error">
-                                    {dayTitleError}
-                                  </p>
-                                )}
-                              </form>
-                            ) : (
-                              <div className="flex min-w-0 flex-1 items-baseline gap-1">
-                                <span className="w-29 shrink-0 text-brand">
-                                  {formatDate(day.date)}
-                                </span>
-                                <button
-                                  className={`w-56 min-w-0 shrink-0 break-words text-left !text-lg font-semibold ${
-                                    day.title?.trim()
-                                      ? "text-on-surface hover:text-brand"
-                                      : "text-muted hover:text-brand"
-                                  }`}
-                                  onClick={() => startEditingDayTitle(day)}
-                                  type="button"
-                                >
-                                  {day.title?.trim() || t("tripDetails.dayTitle")}
-                                </button>
-                              </div>
-                            )}
-                            <span className="flex flex-wrap gap-2 normal-case tracking-normal">
-                              <button
-                                className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-muted hover:border-brand hover:text-brand disabled:opacity-50"
-                                disabled={isSaving}
-                                onClick={() => startCreatingItem(day.date, "activity")}
-                                type="button"
-                              >
-                                + {t("spreadsheet.addActivity")}
-                              </button>
-                              <button
-                                className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-muted hover:border-brand hover:text-brand disabled:opacity-50"
-                                disabled={isSaving}
-                                onClick={() => startCreatingItem(day.date, "meal")}
-                                type="button"
-                              >
-                                + {t("spreadsheet.addMeal")}
-                              </button>
-                            </span>
-                          </div>
+                          <SpreadsheetDayHeader
+                            day={day}
+                            dateLabel={weekdayFormatter.format(new Date(day.date))}
+                            isToday={day.date === today}
+                            isSaving={isSaving}
+                            onAdd={(type) => startCreatingItem(day.date, type)}
+                            onSave={(changes) => saveDayDetails(day.date, changes)}
+                          />
                         </th>
                       </tr>
                       {creatingDayDate === day.date && (
@@ -1467,10 +1308,12 @@ export function TripSpreadsheetPage({
                           onDrop={(event) => void handleSpreadsheetDayDrop(event)}
                         >
                           <td
-                            className="border-b border-border-divider px-3 py-2 text-sm text-muted"
+                            className={`border-b border-border-divider px-3 py-4 text-sm ${
+                              draggedItem ? "bg-surface-soft font-semibold text-brand" : "text-muted"
+                            }`}
                             colSpan={itineraryColumnCount}
                           >
-                            {t("spreadsheet.noItems")}
+                            {draggedItem ? t("spreadsheet.dropHere") : t("spreadsheet.noItems")}
                           </td>
                         </tr>
                       ) : (
@@ -1523,8 +1366,7 @@ export function TripSpreadsheetPage({
                 })}
               </tbody>
             </table>
-            {dropLineBounds &&
-              dropTarget &&
+            {dropTarget &&
               draggedItem &&
               !isDropLineSuppressed &&
               createPortal(
@@ -1533,9 +1375,9 @@ export function TripSpreadsheetPage({
                   className="pointer-events-none fixed z-30 h-0.5 bg-brand shadow-sm"
                   data-drop-indicator
                   style={{
-                    left: dropLineBounds.left,
+                    left: dropTarget.left,
                     top: dropTarget.lineY - 1,
-                    width: dropLineBounds.width,
+                    width: dropTarget.width,
                   }}
                 />,
                 document.body,
