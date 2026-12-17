@@ -123,11 +123,12 @@ before its media has loaded.
 All days in the current date range are visible to followers by default, including
 new dates. Followers see the trip name, dates, day titles and planned activity
 titles and times, including later edits. **Reiseoversikt** lists published days in
-calendar order and links to each day in the feed. Its map connects planned activity
-locations in itinerary order with direction arrows. These are approximate stops
-(coordinates rounded to two decimal places in Supabase), not road directions.
-Activities without coordinates, backup suggestions, meals and accommodation do
-not contribute map points. Use **Skjul dag og album** to hide a day and its stops.
+calendar order and links to each day in the feed. Its map connects planned
+overnight stays in check-in order. Followers can see accommodation names and
+exact saved pins. A multi-night stay appears once. **Skjul dag og album** on
+the check-in day hides that stay. If no published stay has coordinates, the
+map connects approximate activity locations instead (rounded to two decimal
+places). Arrows indicate visit order. Backup suggestions and meals are excluded.
 Other planner details stay private.
 Import a Fotofix preview or full-quality ZIP for that date and choose
 **Publiser album** separately. Archives can contain up to 200 photos and videos,
@@ -147,6 +148,7 @@ Apply `20260808013000_remember_follow_trip.sql` after the route migration and
 before deploying remembered access. Each password has its own follower token.
 Deleting the password revokes the token, even if the same password is added
 again. Each request checks the trip and credential, including media and comments.
+Apply `20260808014000_follower_stay_route.sql` next to include the mapped stays.
 The backend uses the existing publishable key for guest requests.
 It proxies media by ID, with exact-key downloads restricted to published files.
 No service key is required. Removing a password blocks subsequent API requests.

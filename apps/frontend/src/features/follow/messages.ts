@@ -4,6 +4,7 @@ export const nbFollow = {
   feed: "Album",
   itinerary: "Dag for dag",
   route: "Omtrentlig rute mellom aktivitetene",
+  stayRoute: "Overnattingssteder · Tallene viser innsjekkingsdag",
   stop: "Omtrentlig plassering",
   description:
     "Alle med lenken og et passord kan se publiserte dager og kommentere bilder uten å logge inn. De kan ikke redigere reisen.",
@@ -23,7 +24,7 @@ export const nbFollow = {
     "Passord vises i klartekst her. Det er forskjell på store og små bokstaver. Bruk et eget passord for reisen.",
   days: "Dager og album",
   dayInfo:
-    "Alle dager er publisert som standard. Følgere ser reisens navn, datoer, dagstitler og aktiviteter med klokkeslett og omtrentlig plassering på kartet. Endringer vises fortløpende. Du kan skjule enkeltdager. Album publiseres separat.",
+    "Alle dager er publisert som standard. Følgere ser reisens navn, datoer, dagstitler og aktiviteter med klokkeslett. Kartet viser navn og nøyaktig plassering for overnattingssteder. Skjul innsjekkingsdagen for å skjule et overnattingssted. Uten overnattingssteder på kartet vises omtrentlige aktivitetssteder. Album publiseres separat.",
   publish: "Publiser dag",
   hide: "Skjul dag og album",
   published: "Publisert",
@@ -77,6 +78,7 @@ export const enFollow: typeof nbFollow = {
   feed: "Photo feed",
   itinerary: "Day by day",
   route: "Approximate route between activities",
+  stayRoute: "Overnight stays · Numbers show check-in days",
   stop: "Approximate location",
   description:
     "Anyone with the link and a password can view published days and comment on photos without signing in. They cannot edit the trip.",
@@ -96,7 +98,7 @@ export const enFollow: typeof nbFollow = {
     "Passwords are case-sensitive and shown here in plain text. Use a password unique to this trip.",
   days: "Days and albums",
   dayInfo:
-    "All days are published by default. Followers see the trip name, dates, day titles, activities, times and approximate activity locations on the map, including later changes. You can hide individual days. Albums are published separately.",
+    "All days are published by default. Followers see the trip name, dates, day titles, activities and times. The map shows accommodation names and exact locations. Hide the check-in day to hide a stay. If no stays are mapped, approximate activity locations appear instead. Albums are published separately.",
   publish: "Publish day",
   hide: "Hide day and album",
   published: "Published",

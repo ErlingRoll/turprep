@@ -22,18 +22,27 @@ export function FollowOverview({ days, onSelect }: OverviewProps) {
     timeZone: "UTC",
   })
   const stops: RouteStop[] = []
+  const useStays = days.some((day) => day.stayLocation)
   for (const [index, day] of days.entries()) {
+    const dayNumber = number.format(index + 1)
+    if (useStays) {
+      if (day.stayLocation) {
+        const { latitude, longitude, name } = day.stayLocation
+        stops.push({ lat: latitude, lng: longitude, day: dayNumber, name })
+      }
+      continue
+    }
     for (const { location } of day.activities) {
       if (!location) continue
       const last = stops.at(-1)
       if (last?.lat === location.latitude && last.lng === location.longitude) continue
-      stops.push({ lat: location.latitude, lng: location.longitude, day: number.format(index + 1) })
+      stops.push({ lat: location.latitude, lng: location.longitude, day: dayNumber })
     }
   }
 
   return (
     <div className={stops.length ? "grid items-start gap-5 lg:grid-cols-[1.7fr_1fr]" : ""}>
-      {stops.length > 0 && <FollowRouteMap stops={stops} />}
+      {stops.length > 0 && <FollowRouteMap stops={stops} useStays={useStays} />}
       <section className="min-w-0 rounded-3xl border border-border-card bg-surface p-4 shadow-card sm:p-6">
         <h2 className="font-['DM_Serif_Display'] text-3xl text-brand">{t("follow.itinerary")}</h2>
         <p className="mt-1 text-sm text-muted">

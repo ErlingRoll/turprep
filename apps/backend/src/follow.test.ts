@@ -225,6 +225,13 @@ test("the guest response strips planner secrets and media storage paths", async 
             date: "2027-01-01",
             title: "Fjord",
             notes: "private",
+            stayLocation: {
+              name: "Fjordhotell",
+              latitude: 60.391234,
+              longitude: 5.321234,
+              address: "private",
+              notes: "private",
+            },
             activities: [
               {
                 title: "Hike",
@@ -260,6 +267,11 @@ test("the guest response strips planner secrets and media storage paths", async 
     .expect("Cache-Control", /no-store/)
     .expect(200)
   assert.equal(res.body.days[0].activities[0].startTime, "12:30")
+  assert.deepEqual(res.body.days[0].stayLocation, {
+    name: "Fjordhotell",
+    latitude: 60.391234,
+    longitude: 5.321234,
+  })
   assert.deepEqual(res.body.days[0].activities.map((a: { location: unknown }) => a.location), [
     { latitude: 60.4, longitude: 5.32 },
     null,

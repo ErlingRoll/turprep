@@ -48,24 +48,24 @@ export const FollowMediaSchema = z.object({
   comments: z.array(PhotoCommentSchema),
 })
 export const FollowTokenSchema = z.uuid()
+const FollowLocationSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+})
 export const FollowTripSchema = z.object({
   name: z.string(),
   days: z.array(
     z.object({
       date: DateOnlySchema,
       title: z.string().nullable(),
+      stayLocation: FollowLocationSchema.extend({ name: z.string().nullable() }).nullish(),
       activities: z.array(
         z.object({
           title: z.string().nullable(),
           startTime: TimeOnlySchema.nullable(),
           endTime: TimeOnlySchema.nullable(),
           allDay: z.boolean(),
-          location: z
-            .object({
-              latitude: z.number().min(-90).max(90),
-              longitude: z.number().min(-180).max(180),
-            })
-            .nullish(),
+          location: FollowLocationSchema.nullish(),
         }),
       ),
       albumTitle: z.string().nullable(),
