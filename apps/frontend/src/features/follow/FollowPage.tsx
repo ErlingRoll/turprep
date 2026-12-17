@@ -5,19 +5,40 @@ import { FollowPasswordSchema, type FollowTrip } from "@turprep/models"
 import { LanguageSwitcher } from "../../components/LanguageSwitcher"
 import { ThemeToggle } from "../../components/ThemeToggle"
 import { TurprepLogo } from "../../components/TurprepLogo"
-import { formatDate } from "../../lib/date-format"
-import { getDateLocale } from "../../i18n"
 import { followClient, FollowError, type FollowClient } from "./api"
-import { PhotoAlbum } from "./PhotoAlbum"
+import { FollowerIdentity } from "./FollowerIdentity"
+import { FollowerFeed } from "./FollowerFeed"
 
 const heading = "font-['DM_Serif_Display'] text-brand"
+function useFollowerPreference(key: string) {
+  const [value, setValue] = useState(() => {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  })
+  function save(next: string) {
+    setValue(next)
+    try {
+      localStorage.setItem(key, next)
+    } catch {
+      // Keep the choice for this view if browser storage is disabled.
+    }
+  }
+  return [value, save] as const
+}
+
 function FollowView({ tripId }: { tripId: string }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [password, setPassword] = useState("")
   const [view, setView] = useState<{ client: FollowClient; feed: FollowTrip }>()
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [album, setAlbum] = useState<string>()
+  // null prompts for a choice. An empty saved name means read-only mode.
+  const [name, chooseName] = useFollowerPreference("turprep-follower-name")
+  const [loadingMode, setLoadingMode] = useFollowerPreference("turprep-follower-loading")
+  const lazy = loadingMode !== "all"
   const active = useRef<AbortController | null>(null)
 
   const close = useCallback((denied = false) => {
@@ -26,11 +47,10 @@ function FollowView({ tripId }: { tripId: string }) {
     setError(denied ? "follow.denied" : "")
     setPassword("")
     setBusy(false)
-    setAlbum(undefined)
   }, [])
   const denied = useCallback(() => close(true), [close])
   const refresh = useCallback(
-    async (client: FollowClient, initial = false) => {
+    async (client: FollowClient) => {
       active.current?.abort()
       const request = new AbortController()
       active.current = request
@@ -39,7 +59,6 @@ function FollowView({ tripId }: { tripId: string }) {
         const feed = await client.feed(request.signal)
         if (request.signal.aborted) return
         setView({ feed, client })
-        if (initial) setAlbum(feed.days.findLast((day) => day.media.length > 0)?.date)
         setPassword("")
         setError("")
       } catch (reason) {
@@ -73,143 +92,107 @@ function FollowView({ tripId }: { tripId: string }) {
       setError("follow.denied")
       return
     }
-    void refresh(followClient(tripId, pass.data), true)
+    void refresh(followClient(tripId, pass.data))
   }
-  const timeFormat = new Intl.DateTimeFormat(getDateLocale(i18n.language), {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  })
-  const clock = (value: string) => timeFormat.format(new Date("2000-01-01T" + value + ":00Z"))
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-4 pb-16 text-ink sm:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-3 py-6">
-        <span className={heading + " flex items-center gap-2 text-3xl"}>
-          <TurprepLogo />
-          Turprep
-        </span>
-        <div className="flex gap-2">
-          <LanguageSwitcher />
-          <ThemeToggle />
+    <>
+      <header className="sticky top-0 z-40 border-b border-border-card bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-8">
+          <span className={heading + " flex shrink-0 items-center gap-2 text-2xl sm:text-3xl"}>
+            <TurprepLogo className="size-8 sm:size-9" />
+            <span className="hidden min-[380px]:inline">Turprep</span>
+          </span>
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <LanguageSwitcher compact />
+            <ThemeToggle />
+            {view && <FollowerIdentity name={name} onChoose={chooseName} />}
+          </div>
         </div>
       </header>
-      {!view ? (
-        <form
-          className="mx-auto mt-[12vh] grid max-w-md gap-4 rounded-3xl border border-border-card bg-surface p-6 shadow-card sm:p-9"
-          onSubmit={open}
-        >
-          <div>
-            <h1 className={heading + " text-4xl"}>{t("follow.heading")}</h1>
-            <p className="mt-2 text-muted">{t("follow.prompt")}</p>
-          </div>
-          <label className="grid gap-1 text-sm font-semibold">
-            {t("follow.password")}
-            <input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="rounded-xl border border-border bg-input p-3 text-input-ink"
-              type="password"
-              required
-              autoCapitalize="none"
-              spellCheck={false}
-              autoComplete="off"
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-error">
-              {t(error)}
-            </p>
-          )}
-          <button
-            className="rounded-xl bg-brand-surface px-5 py-3 font-semibold text-on-brand hover:bg-brand-surface-hover disabled:opacity-50"
-            disabled={busy}
-            type="submit"
+      <main className="mx-auto min-h-screen max-w-7xl px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] text-ink sm:px-8">
+        {!view ? (
+          <form
+            className="mx-auto mt-[12vh] grid max-w-md gap-4 rounded-3xl border border-border-card bg-surface p-6 shadow-card sm:p-9"
+            onSubmit={open}
           >
-            {t(busy ? "common.loading" : "follow.enter")}
-          </button>
-        </form>
-      ) : (
-        <>
-          <div className="mb-6 mt-8 flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-widest text-accent-text">
-                {t("follow.heading")}
+            <div>
+              <h1 className={heading + " text-4xl"}>{t("follow.heading")}</h1>
+              <p className="mt-2 text-muted">{t("follow.prompt")}</p>
+            </div>
+            <label className="grid gap-1 text-sm font-semibold">
+              {t("follow.password")}
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="rounded-xl border border-border bg-input p-3 text-input-ink"
+                type="password"
+                required
+                autoCapitalize="none"
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-error">
+                {t(error)}
               </p>
-              <h1 className={heading + " mt-2 break-words text-4xl sm:text-5xl"}>
-                {view.feed.name}
-              </h1>
+            )}
+            <button
+              className="rounded-xl bg-brand-surface px-5 py-3 font-semibold text-on-brand hover:bg-brand-surface-hover disabled:opacity-50"
+              disabled={busy}
+              type="submit"
+            >
+              {t(busy ? "common.loading" : "follow.enter")}
+            </button>
+          </form>
+        ) : (
+          <>
+            <div className="mb-5 mt-5 sm:mt-8 flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-widest text-accent-text">
+                  {t("follow.heading")}
+                </p>
+                <h1 className={heading + " mt-2 break-words text-4xl sm:text-5xl"}>
+                  {view.feed.name}
+                </h1>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4 text-sm font-semibold text-brand">
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-brand-surface"
+                    checked={lazy}
+                    onChange={(event) => setLoadingMode(event.target.checked ? "lazy" : "all")}
+                  />
+                  {t("follow.lazy")}
+                </label>
+                <button type="button" disabled={busy} onClick={() => void refresh(view.client)}>
+                  ↻ {t("follow.refresh")}
+                </button>
+                <button type="button" onClick={() => close()}>
+                  {t("follow.logout")}
+                </button>
+              </div>
             </div>
-            <div className="flex gap-4 text-sm font-semibold text-brand">
-              <button type="button" disabled={busy} onClick={() => void refresh(view.client)}>
-                ↻ {t("follow.refresh")}
-              </button>
-              <button type="button" onClick={() => close()}>
-                {t("follow.logout")}
-              </button>
-            </div>
-          </div>
-          {error && (
-            <p role="alert" className="text-error">
-              {t(error)}
-            </p>
-          )}
-          {!view.feed.days.length && <p className="text-muted">{t("follow.empty")}</p>}
-          <div className="grid gap-5">
-            {[...view.feed.days].reverse().map((day) => (
-              <article
-                key={day.date}
-                className="min-w-0 rounded-3xl border border-border-card bg-surface p-5 shadow-card sm:p-7"
-              >
-                <time className="text-sm font-bold text-gold-text" dateTime={day.date}>
-                  {formatDate(day.date)}
-                </time>
-                {day.title && (
-                  <h2 className={heading + " mt-1 break-words text-3xl"}>{day.title}</h2>
-                )}
-                <ul className="mt-3 grid gap-2">
-                  {day.activities.map((a, i) => (
-                    <li key={i} className="flex flex-wrap gap-x-4 gap-y-1">
-                      <span className="min-w-24 text-sm font-medium tabular-nums text-muted">
-                        {a.allDay
-                          ? t("follow.allDay")
-                          : [a.startTime, a.endTime]
-                              .filter((v): v is string => !!v)
-                              .map(clock)
-                              .join(" – ")}
-                      </span>
-                      <span className="break-words font-semibold">
-                        {a.title || t("tripDetails.untitledItem")}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {day.media.length > 0 &&
-                  (album === day.date ? (
-                    <PhotoAlbum
-                      key={day.media[0].id}
-                      client={view.client}
-                      media={day.media}
-                      title={day.albumTitle ?? "Fotofix"}
-                      onDenied={denied}
-                      onSent={() => {
-                        if (!active.current?.signal.aborted) void refresh(view.client)
-                      }}
-                    />
-                  ) : (
-                    <button
-                      className="mt-4 w-full rounded-xl bg-surface-muted p-3 text-left font-semibold text-brand hover:bg-surface-muted-hover"
-                      onClick={() => setAlbum(day.date)}
-                      type="button"
-                    >
-                      {t("follow.seeAlbum")} · {day.albumTitle} ({day.media.length}) →
-                    </button>
-                  ))}
-              </article>
-            ))}
-          </div>
-        </>
-      )}
-    </main>
+            {error && (
+              <p role="alert" className="text-error">
+                {t(error)}
+              </p>
+            )}
+            <FollowerFeed
+              days={view.feed.days}
+              lazy={lazy}
+              username={name ?? ""}
+              client={view.client}
+              onDenied={denied}
+              onSent={() => {
+                if (!active.current?.signal.aborted) void refresh(view.client)
+              }}
+            />
+          </>
+        )}
+      </main>
+    </>
   )
 }
 

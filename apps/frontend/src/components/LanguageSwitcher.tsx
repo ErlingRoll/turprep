@@ -26,7 +26,7 @@ function FlagIcon({ language }: { language: SupportedLanguage }) {
   )
 }
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { i18n, t } = useTranslation()
   const language = i18n.language === "en" ? "en" : "nb"
   const [isOpen, setIsOpen] = useState(false)
@@ -67,15 +67,17 @@ export function LanguageSwitcher() {
         type="button"
       >
         <FlagIcon language={language} />
-        <span>{language === "nb" ? t("language.nb") : t("language.en")}</span>
-        <span aria-hidden="true" className="text-xs">
+        <span className={compact ? "hidden sm:inline" : undefined}>
+          {language === "nb" ? t("language.nb") : t("language.en")}
+        </span>
+        <span aria-hidden="true" className={compact ? "hidden text-xs sm:inline" : "text-xs"}>
           ▾
         </span>
       </button>
       {isOpen && (
         <div
           aria-label={t("language.label")}
-          className="absolute right-0 z-30 mt-2 grid min-w-full gap-1 rounded-xl border border-border bg-surface p-1 shadow-popover-wide"
+          className={`absolute ${compact ? "left-0 sm:left-auto sm:right-0" : "right-0"} z-30 mt-2 grid min-w-full gap-1 rounded-xl border border-border bg-surface p-1 shadow-popover-wide`}
           role="listbox"
         >
           <button

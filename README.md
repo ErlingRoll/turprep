@@ -109,7 +109,12 @@ Custom passwords are case-sensitive and accept 1–64 characters. Leading and tr
 whitespace is trimmed. Use a different password for each person. Passwords are
 stored in plaintext and visible to the owner. They are separate from Supabase
 accounts. The viewer keeps its password in memory and asks again on reload.
-The comment display name is unverified and saved in browser local storage.
+Followers choose an unverified display name or follow anonymously without a
+comment form. They can change that choice in the sticky header. The browser
+remembers the choice and the photo loading preference in local storage.
+The feed shows all published albums, newest day first. Photos and videos load
+near the viewport by default. The date control jumps to any published day even
+before its media has loaded.
 
 All days in the current date range are visible to followers by default, including
 new dates. Followers see the trip name, dates, day titles and planned activity
