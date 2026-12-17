@@ -16,7 +16,7 @@ The production application is branded as **Turprep** and is intended to run at
 
 ## Getting started
 
-Requirements: Node.js 20 or newer.
+Use Node.js 22.12 or newer to run the workspace.
 
 ```bash
 npm install
