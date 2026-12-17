@@ -55,7 +55,7 @@ export const FollowTripSchema = z.object({
       title: z.string().nullable(),
       activities: z.array(
         z.object({
-          title: z.string(),
+          title: z.string().nullable(),
           startTime: TimeOnlySchema.nullable(),
           endTime: TimeOnlySchema.nullable(),
           allDay: z.boolean(),

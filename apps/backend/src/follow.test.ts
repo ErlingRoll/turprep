@@ -141,6 +141,26 @@ test("a password must be provided outside the URL and revocation gates reads and
     .expect(401)
 })
 
+test("an untitled activity does not prevent followers from opening a trip", async () => {
+  const activity = { title: null, startTime: null, endTime: null, allDay: true }
+  const client = api({
+    read: async () => ({
+      name: "Norway",
+      days: [
+        {
+          date: "2026-08-10",
+          title: "Vi ankommer!",
+          activities: [activity],
+          albumTitle: null,
+          media: [],
+        },
+      ],
+    }),
+  })
+  const res = await client.get(guest).set(header, password).expect(200)
+  assert.deepEqual(res.body.days[0].activities, [activity])
+})
+
 test("the guest response strips planner secrets and media storage paths", async () => {
   const client = api({
     read: async (id, pass) => {

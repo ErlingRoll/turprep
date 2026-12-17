@@ -177,7 +177,9 @@ function FollowView({ tripId }: { tripId: string }) {
                               .map(clock)
                               .join(" – ")}
                       </span>
-                      <span className="break-words font-semibold">{a.title}</span>
+                      <span className="break-words font-semibold">
+                        {a.title || t("tripDetails.untitledItem")}
+                      </span>
                     </li>
                   ))}
                 </ul>
