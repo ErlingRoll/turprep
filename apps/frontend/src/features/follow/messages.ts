@@ -1,7 +1,7 @@
 export const nbFollow = {
   heading: "Følg reisen",
   overview: "Reiseoversikt",
-  feed: "Bildestrøm",
+  feed: "Album",
   itinerary: "Dag for dag",
   route: "Omtrentlig rute mellom aktivitetene",
   stop: "Omtrentlig plassering",
