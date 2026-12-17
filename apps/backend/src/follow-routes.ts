@@ -1,6 +1,7 @@
 import express, { type Express, type RequestHandler } from "express"
 import { z } from "zod"
 import {
+  CreateFollowPasswordSchema,
   DateOnlySchema,
   FollowPasswordSchema,
   FollowSettingsSchema,
@@ -45,7 +46,14 @@ export function registerFollowRoutes(
     "/passwords",
     authorize,
     async (req, res, next) => {
-      await repository.password(res.locals.token, req.params.tripId)
+      const input = CreateFollowPasswordSchema.safeParse(req.body === undefined ? {} : req.body)
+      if (!input.success) return void res.sendStatus(400)
+      const created = await repository.addPassword(
+        res.locals.token,
+        req.params.tripId,
+        input.data.password,
+      )
+      if (!created) return void res.sendStatus(409)
       next()
     },
     settings,
@@ -55,7 +63,7 @@ export function registerFollowRoutes(
     authorize,
     async (req, res, next) => {
       if (!z.uuid().safeParse(req.params.id).success) return void res.sendStatus(400)
-      await repository.password(res.locals.token, req.params.tripId, req.params.id)
+      await repository.removePassword(res.locals.token, req.params.tripId, req.params.id)
       next()
     },
     settings,
@@ -108,7 +116,14 @@ export function registerFollowRoutes(
   app.use("/api/follow/:tripId", guest)
   guest.use((req, res, next) => {
     res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" })
-    const password = FollowPasswordSchema.safeParse(req.header("X-Trip-Password"))
+    // The browser percent-encodes UTF-8 for this ASCII header. Old hex passwords pass through.
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(req.header("X-Trip-Password") ?? "")
+    } catch {
+      return void res.sendStatus(403)
+    }
+    const password = FollowPasswordSchema.safeParse(decoded)
     if (!password.success || !z.uuid().safeParse(req.params.tripId).success)
       return void res.sendStatus(403)
     res.locals.password = password.data

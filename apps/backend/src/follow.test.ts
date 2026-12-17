@@ -58,19 +58,15 @@ test("owners can generate multiple passwords and delete just one", async () => {
   const passwords: { id: string; password: string }[] = []
   const client = api({
     settings: async () => ({ passwords, days: [] }),
-    password: async (token, id, removeId) => {
+    addPassword: async (token, id, custom) => {
       assert.equal(token, "owner")
       assert.equal(id, tripId)
-      if (removeId)
-        passwords.splice(
-          passwords.findIndex((p) => p.id === removeId),
-          1,
-        )
-      else
-        passwords.push({
-          id: randomUUID(),
-          password: randomUUID().replaceAll("-", "").slice(0, 12),
-        })
+      assert.equal(custom, undefined)
+      passwords.push({ id: randomUUID(), password: randomUUID().replaceAll("-", "").slice(0, 12) })
+      return true
+    },
+    removePassword: async (_token, _id, removeId) => {
+      passwords.splice(passwords.findIndex((p) => p.id === removeId), 1)
     },
   })
   for (let n = 0; n < 2; n++)
@@ -84,6 +80,37 @@ test("owners can generate multiple passwords and delete just one", async () => {
     .auth("owner", { type: "bearer" })
     .expect(200)
   assert.deepEqual(result.body.passwords, [second])
+})
+
+test("owners can set short codes and Unicode passwords, preserving case and rejecting duplicates", async () => {
+  const passwords: {id:string;password:string}[] = []
+  const client = api({
+    settings: async () => ({passwords, days:[]}),
+    addPassword: async (_token, _id, value) => {
+      assert.ok(value)
+      if (passwords.some(p => p.password === value)) return false
+      passwords.push({id:randomUUID(),password:value})
+      return true
+    },
+    read: async (_id, value) => passwords.some(p => p.password === value) ? { name:"Reise", days:[] } : null,
+  })
+  const create = (value:string) => client.post(settings+"/passwords").auth("owner",{type:"bearer"}).send({password:value})
+  await create("1234").expect(200)
+  const value = "Blåbær 50% 🏔️"
+  const response = await create(" "+value+" ").expect(200)
+  assert.equal(response.body.passwords[1].password,value)
+  await create(value).expect(409)
+  await client.get(guest).set(header,encodeURIComponent(value)).expect(200)
+  await client.get(guest).set(header,encodeURIComponent(value.toLowerCase())).expect(403)
+  await client.get(guest).set(header,"1234").expect(200)
+})
+
+test("invalid custom passwords never fall through to automatic generation",async()=>{
+  const client=api({addPassword:async()=>assert.fail("unexpected insert")})
+  for(const value of ["", "  ", "abc\ndef", "a".repeat(65), null, 1234]){
+    await client.post(settings+"/passwords").auth("owner",{type:"bearer"}).send({password:value}).expect(400)
+  }
+  await client.get(guest).set(header,"%ZZ").expect(403)
 })
 
 test("hidden days cannot expose an album and dates must belong to the trip", async () => {

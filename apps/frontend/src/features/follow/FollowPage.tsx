@@ -68,7 +68,7 @@ function FollowView({ tripId }: { tripId: string }) {
   useEffect(() => () => active.current?.abort(), [])
   function open(event: FormEvent) {
     event.preventDefault()
-    const pass = FollowPasswordSchema.safeParse(password.toLowerCase())
+    const pass = FollowPasswordSchema.safeParse(password)
     if (!pass.success) {
       setError("follow.denied")
       return
@@ -110,7 +110,8 @@ function FollowView({ tripId }: { tripId: string }) {
               className="rounded-xl border border-border bg-input p-3 text-input-ink"
               type="password"
               required
-              maxLength={64}
+              autoCapitalize="none"
+              spellCheck={false}
               autoComplete="off"
             />
           </label>

@@ -16,7 +16,11 @@ export class FollowError extends Error {
 }
 
 export function manageFollow(tripId: string, token: string) {
-  async function request(path = "", method = "GET", body?: File | FollowVisibility) {
+  async function request(
+    path = "",
+    method = "GET",
+    body?: File | FollowVisibility | { password: string },
+  ) {
     const file = body instanceof File
     const response = await fetch(base + "/api/trips/" + tripId + "/follow" + path, {
       method,
@@ -32,6 +36,7 @@ export function manageFollow(tripId: string, token: string) {
   return {
     settings: () => request(),
     generate: () => request("/passwords", "POST"),
+    addPassword: (password: string) => request("/passwords", "POST", { password }),
     revoke: (id: string) => request("/passwords/" + id, "DELETE"),
     visibility: (date: string, value: FollowVisibility) => request("/days/" + date, "PUT", value),
     album: (date: string, file?: File) =>
@@ -43,7 +48,10 @@ export function followClient(tripId: string, password: string) {
   async function request(path: string, body?: PhotoCommentInput, signal?: AbortSignal) {
     const response = await fetch(base + "/api/follow/" + encodeURIComponent(tripId) + path, {
       method: body ? "POST" : "GET",
-      headers: { "X-Trip-Password": password, "Content-Type": "application/json" },
+      headers: {
+        "X-Trip-Password": encodeURIComponent(password),
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify(body),
       signal,
       cache: "no-store",

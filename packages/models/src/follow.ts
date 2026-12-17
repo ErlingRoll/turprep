@@ -4,7 +4,13 @@ import { DateOnlySchema, TimeOnlySchema } from "./trip.js"
 export const FollowPasswordSchema = z
   .string()
   .trim()
-  .regex(/^[a-f0-9]{12}$/)
+  .min(1)
+  .refine((password) => Array.from(password).length <= 64 && !/\p{Cc}|\p{Cs}/u.test(password))
+
+export const CreateFollowPasswordSchema = z.strictObject({
+  password: FollowPasswordSchema.optional(),
+})
+
 export const FollowSettingsSchema = z.object({
   passwords: z.array(z.object({ id: z.uuid(), password: FollowPasswordSchema })),
   days: z.array(

@@ -49,11 +49,20 @@ export function createFollowRepository() {
         days: days.data.map((day) => ({ ...day, count: day.media[0].count })),
       })
     },
-    async password(token: string, tripId: string, removeId?: string) {
-      const table = createUserSupabaseClient(token).from("trip_follow_passwords")
-      const { error } = removeId
-        ? await table.delete().eq("trip_id", tripId).eq("id", removeId)
-        : await table.insert({ trip_id: tripId })
+    async addPassword(token: string, tripId: string, password?: string) {
+      const { error } = await createUserSupabaseClient(token)
+        .from("trip_follow_passwords")
+        .insert({ trip_id: tripId, password })
+      if (error?.code === "23505") return false
+      if (error) throw error
+      return true
+    },
+    async removePassword(token: string, tripId: string, id: string) {
+      const { error } = await createUserSupabaseClient(token)
+        .from("trip_follow_passwords")
+        .delete()
+        .eq("trip_id", tripId)
+        .eq("id", id)
       if (error) throw error
     },
     async visibility(token: string, tripId: string, date: string, value: FollowVisibility) {

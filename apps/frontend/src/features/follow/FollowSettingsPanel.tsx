@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { FollowSettings, TripDetail } from "@turprep/models"
+import { FollowPasswordSchema, type FollowSettings, type TripDetail } from "@turprep/models"
 import { ConfirmDialog } from "../../components/ConfirmDialog"
 import { formatDate } from "../../lib/date-format"
 import { PRODUCT_DOMAIN } from "../../lib/brand"
@@ -51,6 +51,8 @@ export function FollowSettingsPanel({
   const [settings, setSettings] = useState<FollowSettings>()
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [password, setPassword] = useState("")
+  const [passwordError, setPasswordError] = useState("")
   const [date, setDate] = useState(trip.startDate)
   const [pending, setPending] = useState<Confirmation>()
   const input = useRef<HTMLInputElement>(null)
@@ -63,6 +65,7 @@ export function FollowSettingsPanel({
     (hostedFromLocal ? "https://" + PRODUCT_DOMAIN : window.location.origin)
   const url = new URL(path, origin).href
   const day = settings?.days.find((x) => x.date === date)
+  const published = day?.published ?? true
 
   useEffect(() => {
     let active = true
@@ -82,6 +85,7 @@ export function FollowSettingsPanel({
   async function update(run: () => Promise<FollowSettings>) {
     setBusy(true)
     setError("")
+    setPasswordError("")
     try {
       setSettings(await run())
     } catch (reason) {
@@ -93,6 +97,28 @@ export function FollowSettingsPanel({
     } finally {
       setBusy(false)
       setPending(undefined)
+    }
+  }
+  async function addPassword() {
+    const value = FollowPasswordSchema.safeParse(password)
+    if (!value.success) {
+      setPasswordError("follow.invalidPassword")
+      return
+    }
+    setBusy(true)
+    setPasswordError("")
+    setError("")
+    try {
+      setSettings(await api.addPassword(value.data))
+      setPassword("")
+    } catch (reason) {
+      setPasswordError(
+        reason instanceof FollowError && reason.status === 409
+          ? "follow.duplicatePassword"
+          : "follow.failed",
+      )
+    } finally {
+      setBusy(false)
     }
   }
   function importZip(file: File) {
@@ -135,17 +161,47 @@ export function FollowSettingsPanel({
           <div className="grid gap-2 rounded-2xl bg-surface-soft p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h5 className="font-semibold text-brand">{t("follow.passwords")}</h5>
-              <button type="button" className={primary} onClick={() => void update(api.generate)}>
-                + {t("follow.generate")}
+              <button type="button" className={button} onClick={() => void update(api.generate)}>
+                {t("follow.generate")}
               </button>
             </div>
             <p className="text-sm text-muted">{t("follow.plaintext")}</p>
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!busy) void addPassword()
+              }}
+            >
+              <input
+                className="min-w-0 flex-1 basis-44 rounded-xl border border-border bg-input px-3 py-2 text-input-ink"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-label={t("follow.choosePassword")}
+                placeholder={t("follow.choosePassword")}
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  setPasswordError("")
+                }}
+              />
+              <button type="submit" className={primary} disabled={!password.trim()}>
+                {t("follow.addPassword")}
+              </button>
+            </form>
+            {passwordError && (
+              <p role="alert" className="text-sm text-error">
+                {t(passwordError)}
+              </p>
+            )}
             {settings.passwords.map(({ id, password }) => (
               <div
                 key={id}
                 className="flex flex-wrap items-center gap-2 border-t border-border-soft pt-2"
               >
-                <code className="mr-auto select-all font-bold tracking-wider text-ink">
+                <code className="mr-auto min-w-0 select-all whitespace-pre-wrap break-all font-bold text-ink">
                   {password}
                 </code>
                 <Copy value={password} />
@@ -181,25 +237,25 @@ export function FollowSettingsPanel({
             >
               {trip.days.map((d) => (
                 <option value={d.date} key={d.date}>
-                  {settings.days.some((x) => x.date === d.date && x.published) ? "✓ " : ""}
+                  {settings.days.some((x) => x.date === d.date && !x.published) ? "" : "✓ "}
                   {formatDate(d.date)} {d.title}
                 </option>
               ))}
             </select>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-brand">
-                {t(day?.published ? "follow.published" : "follow.hidden")}
+                {t(published ? "follow.published" : "follow.hidden")}
               </span>
               <button
                 type="button"
-                className={day?.published ? button : primary}
+                className={published ? button : primary}
                 onClick={() =>
                   void update(() =>
-                    api.visibility(date, { published: !day?.published, albumPublished: false }),
+                    api.visibility(date, { published: !published, albumPublished: false }),
                   )
                 }
               >
-                {t(day?.published ? "follow.hide" : "follow.publish")}
+                {t(published ? "follow.hide" : "follow.publish")}
               </button>
             </div>
             <div className="border-t border-border-card pt-3">
