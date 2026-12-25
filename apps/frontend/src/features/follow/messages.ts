@@ -32,7 +32,8 @@ export const nbFollow = {
   import: "Importer Fotofix-album",
   replace: "Bytt album",
   remove: "Fjern album",
-  replaceText: "Det gamle albumet og kommentarene slettes. Det nye albumet må publiseres på nytt.",
+  replaceText:
+    "Bilder og videoer med samme Fotofiks-ID beholder kommentarene. Eldre album uten ID krever identiske filer. Kommentarer til medier som ikke gjenkjennes, slettes. Publiser albumet på nytt etterpå.",
   removeText: "Albumet og alle kommentarene til det blir slettet fra Turprep.",
   instructions:
     "Velg en ZIP-fil eksportert fra Fotofix. Bruk gjerne forhåndsvisningen. Maks 128 MB, 200 bilder eller videoer og 50 MB per fil.",
@@ -106,7 +107,8 @@ export const enFollow: typeof nbFollow = {
   import: "Import Fotofix album",
   replace: "Replace album",
   remove: "Remove album",
-  replaceText: "The old album and its comments will be deleted. Publish the new album separately.",
+  replaceText:
+    "Photos and videos with the same Fotofiks ID keep their comments. Older albums without IDs require identical files. Unmatched items lose their comments. Publish the album again after replacing it.",
   removeText: "The album and its comments will be deleted from Turprep.",
   instructions:
     "Choose a ZIP exported by Fotofix. The preview ZIP works well. Up to 128 MB, 200 photos or videos and 50 MB per file.",

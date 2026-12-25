@@ -6,6 +6,7 @@ import {
   type PhotoCommentInput,
 } from "@turprep/models"
 import { createAnonymousSupabaseClient, createUserSupabaseClient } from "./supabase.js"
+import { matchAlbum } from "./album-matching.js"
 import type { readFotofixAlbum } from "./fotofix.js"
 
 type Album = Awaited<ReturnType<typeof readFotofixAlbum>>
@@ -82,6 +83,21 @@ export function createFollowRepository() {
     async album(token: string, tripId: string, date: string, album: Album | null) {
       const db = createUserSupabaseClient(token)
       const storage = db.storage.from(bucket)
+      const current = await db
+        .from("trip_follow_media")
+        .select("object_name,content_hash,fotofiks_id")
+        .eq("trip_id", tripId)
+        .eq("trip_date", date)
+        .order("position")
+      if (current.error) throw current.error
+      const incoming = album?.items ?? []
+      const matches = album
+        ? await matchAlbum(current.data, incoming, async (name) => {
+            const result = await storage.download(name)
+            if (result.error) throw result.error
+            return new Uint8Array(await result.data.arrayBuffer())
+          })
+        : []
       const items = []
       async function cleanup(paths: string[]) {
         if (!paths.length) return
@@ -94,7 +110,7 @@ export function createFollowRepository() {
       }
       const uploaded: string[] = []
       try {
-        for (const item of album?.items ?? []) {
+        for (const [index, item] of incoming.entries()) {
           const objectName = tripId + "/" + randomUUID() + "." + item.extension
           const { error } = await storage.upload(objectName, item.bytes, {
             contentType: item.contentType,
@@ -102,7 +118,13 @@ export function createFollowRepository() {
           })
           if (error) throw error
           uploaded.push(objectName)
-          items.push({ objectName, title: item.title, caption: item.caption, cover: item.cover })
+          items.push({
+            ...matches[index],
+            objectName,
+            title: item.title,
+            caption: item.caption,
+            cover: item.cover,
+          })
         }
       } catch (error) {
         await cleanup(uploaded)
@@ -111,6 +133,7 @@ export function createFollowRepository() {
       const { data, error, status } = await db.rpc("replace_trip_album", {
         target_trip: tripId,
         target_date: date,
+        expected_files: current.data.map((row) => row.object_name),
         album_name: album?.title ?? null,
         items,
       })

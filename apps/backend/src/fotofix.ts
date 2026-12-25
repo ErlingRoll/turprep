@@ -80,13 +80,21 @@ export async function readFotofixAlbum(archive: Buffer) {
   const cover = header && src(elements(header, "img")[0])
   const figures = elements(document, "figure")
   if (!figures.length || figures.length > 200) throw new Error("Invalid album length")
+  const ids = new Set<string>()
   const items = figures.map((figure) => {
+    const fotofiksId = figure.attrs.find((attr) => attr.name === "data-fotofiks-id")?.value ?? null
+    if (fotofiksId !== null) {
+      if (!/^[a-f0-9]{32}$/.test(fotofiksId) || ids.has(fotofiksId))
+        throw new Error("Invalid Fotofiks ID")
+      ids.add(fotofiksId)
+    }
     const path = src(elements(figure, "img")[0] ?? elements(figure, "video")[0])
     if (!path || !mediaPath.test(path)) throw new Error("Invalid media reference")
     const bytes = files.get(path)
     if (!bytes) throw new Error("Missing or repeated file")
     files.delete(path)
     return {
+      fotofiksId,
       bytes,
       extension: path.slice(-3),
       contentType: mediaType(path, bytes),

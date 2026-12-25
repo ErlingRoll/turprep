@@ -47,7 +47,7 @@ export function PhotoComments({ item, client, username, onDenied, onSent }: Phot
     <>
       <button
         type="button"
-        className="flex w-full items-center justify-between rounded-xl bg-surface-muted px-4 py-3 text-sm font-semibold text-brand lg:hidden"
+        className="flex w-full items-center justify-between rounded-xl bg-surface-muted px-3 py-2 text-sm font-semibold text-brand lg:hidden"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
@@ -71,17 +71,14 @@ export function PhotoComments({ item, client, username, onDenied, onSent }: Phot
       <section
         id={panelId}
         aria-label={label}
-        className={
-          (open ? "flex" : "hidden") +
-          " min-w-0 flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:flex lg:h-0 lg:min-h-full lg:border-l lg:border-border-card lg:pl-5"
-        }
+        className={(open ? "flex" : "hidden") + " min-w-0 flex-col gap-2 lg:flex"}
       >
-        <h4 className="hidden font-semibold text-brand lg:block">{label}</h4>
-        <div className="min-h-0 flex-1 space-y-3 lg:overflow-y-auto lg:pr-2">
+        <h4 className="hidden text-sm font-semibold text-brand lg:block">{label}</h4>
+        <div className="space-y-1.5 lg:max-h-40 lg:overflow-y-auto">
           {!item.comments.length && <p className="text-sm text-muted">{t("follow.noComments")}</p>}
           {item.comments.map((comment) => (
             <article
-              className="rounded-xl bg-surface-soft px-4 py-3 text-sm [overflow-wrap:anywhere]"
+              className="rounded-lg bg-surface-soft px-3 py-1.5 text-sm [overflow-wrap:anywhere]"
               key={comment.id}
               ref={(node) => {
                 if (node && comment.id === postedId.current && node.parentElement) {
@@ -96,31 +93,32 @@ export function PhotoComments({ item, client, username, onDenied, onSent }: Phot
                   {time.format(new Date(comment.createdAt))}
                 </time>
               </div>
-              <p className="mt-1 whitespace-pre-wrap">{comment.message}</p>
+              <p className="whitespace-pre-wrap">{comment.message}</p>
             </article>
           ))}
         </div>
         {username && (
-          <form onSubmit={send} className="grid gap-2">
+          <form onSubmit={send} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
             <textarea
               required
+              rows={1}
               aria-label={t("follow.message")}
               placeholder={t("follow.message")}
-              className="w-full resize-none rounded-xl border border-border bg-input px-3 py-2 text-input-ink focus:border-brand"
+              className="w-full resize-y rounded-lg border border-border bg-input px-3 py-1.5 text-input-ink focus:border-brand"
               maxLength={1000}
               value={message}
               disabled={busy}
               onChange={(e) => setMessage(e.target.value)}
             />
             {error && (
-              <p className="text-error" role="alert">
+              <p className="col-span-full row-start-2 text-sm text-error" role="alert">
                 {t("follow.failed")}
               </p>
             )}
             <button
               type="submit"
               disabled={busy || !message.trim()}
-              className="justify-self-end rounded-xl bg-brand-surface px-4 py-2 text-sm font-semibold text-on-brand disabled:opacity-50"
+              className="rounded-lg bg-brand-surface px-3 py-2 text-sm font-semibold text-on-brand disabled:opacity-50"
             >
               {t("follow.send")}
             </button>

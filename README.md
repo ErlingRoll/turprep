@@ -134,8 +134,14 @@ Import a Fotofix preview or full-quality ZIP for that date and choose
 **Publiser album** separately. Archives can contain up to 200 photos and videos,
 128 MiB in total and 50 MiB per file. Configure the API host's upload limits
 accordingly. The importer reads the stored media, order, cover and captions
-without running the offline viewer. Replacing or removing an album deletes its
-comment threads. Hiding it keeps them.
+without running the offline viewer. Replacing an album on the same trip day preserves comments
+on photos and videos with the same Fotofiks project item ID, even after edits,
+reordering or switching between preview and full quality. Removing an item from
+Fotofiks and adding it again creates a new ID. Unmatched items lose their comments.
+For an older album without IDs, first replace it with an unchanged export from
+the updated Fotofiks at the same quality. Files must match byte for byte on this
+first replacement. Identical copies match in order. Publish the replacement again when ready.
+Hiding an album keeps comments. Removing the album deletes them.
 
 Apply `20260808010500_trip_followers.sql` to create the owner-managed tables,
 the private `trip-albums` Storage bucket and the password-checked follower
@@ -149,6 +155,11 @@ before deploying remembered access. Each password has its own follower token.
 Deleting the password revokes the token, even if the same password is added
 again. Each request checks the trip and credential, including media and comments.
 Apply `20260808014000_follower_stay_route.sql` next to include the mapped stays.
+Apply `20260808015000_preserve_album_comments.sql` followed by
+`20260808016000_fotofiks_media_ids.sql` before deploying the updated
+backend and frontend. The RPC signature changes, so coordinate the rollout.
+The first replacement downloads older files to compute missing fingerprints.
+A failed download aborts the replacement.
 The backend uses the existing publishable key for guest requests.
 It proxies media by ID, with exact-key downloads restricted to published files.
 No service key is required. Removing a password blocks subsequent API requests.
