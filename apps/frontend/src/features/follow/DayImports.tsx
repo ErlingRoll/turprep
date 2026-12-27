@@ -1,6 +1,13 @@
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { readDayExport, zipTailLength, type FollowSettings, type TripDetail } from "@turprep/models"
+import {
+  maxDailyBytes,
+  albumPartBytes,
+  readDayExport,
+  zipTailLength,
+  type FollowSettings,
+  type TripDetail,
+} from "@turprep/models"
 import { formatDate } from "../../lib/date-format"
 import { FollowError } from "./api"
 
@@ -13,7 +20,7 @@ async function review(files: File[], trip: TripDetail) {
   const result: Day[] = []
   if (files.length > trip.days.length) throw new Error()
   for (const file of files) {
-    if (file.size > 128 * 1024 * 1024) throw new Error()
+    if (file.size > maxDailyBytes) throw new Error()
     const day = readDayExport(new Uint8Array(await file.slice(-zipTailLength).arrayBuffer()))
     if (
       !day ||
@@ -42,13 +49,18 @@ export function DayImports({
 }: {
   trip: TripDetail
   settings: FollowSettings
-  upload: (date: string, file: File) => Promise<FollowSettings>
+  upload: (
+    date: string,
+    file: File,
+    progress: (received: number) => void,
+  ) => Promise<FollowSettings>
   onSaved: (settings: FollowSettings) => void
   setBusy: (value: boolean) => void
 }) {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
   const [days, setDays] = useState<Day[]>([])
+  const [progress, setProgress] = useState("")
   const [done, setDone] = useState(0)
   const [error, setError] = useState("")
   const remaining = days.slice(done)
@@ -59,6 +71,10 @@ export function DayImports({
     setDone(0)
     setDays([])
     try {
+      if (!settings.multipart && files.some((file) => file.size > albumPartBytes)) {
+        setError("follow.multipartUnavailable")
+        return
+      }
       setDays(await review(files, trip))
     } catch {
       setError("follow.invalidBatch")
@@ -71,13 +87,26 @@ export function DayImports({
     setError("")
     try {
       for (const day of remaining) {
-        const result = await upload(day.date, day.file)
+        const result = await upload(day.date, day.file, (bytes) =>
+          setProgress(
+            formatDate(day.date) +
+              " · " +
+              (bytes === day.file.size
+                ? t("follow.checkingDay")
+                : t("follow.uploadPart", {
+                    part: 1 + Math.floor(bytes / albumPartBytes),
+                    total: Math.ceil(day.file.size / albumPartBytes),
+                  })),
+          ),
+        )
+        setProgress("")
         const saved = result.days.find((d) => d.date === day.date)
         onSaved(result)
         if (!saved || saved.count !== day.count || saved.albumPublished) throw new Error()
         setDone((n) => n + 1)
       }
     } catch (e) {
+      setProgress("")
       setError(
         e instanceof FollowError && e.status === 409 ? "follow.dayConflict" : "follow.batchFailed",
       )
@@ -99,7 +128,9 @@ export function DayImports({
           if (files.length) void choose(files)
         }}
       />
-      <p className="text-sm text-muted">{t("follow.batchHelp")}</p>
+      <p className="text-sm text-muted">
+        {t(settings.multipart ? "follow.batchHelp" : "follow.multipartUnavailable")}
+      </p>
       <button
         type="button"
         className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-brand disabled:opacity-50"
@@ -123,6 +154,11 @@ export function DayImports({
             ))}
           </ul>
           <p role="status">{t("follow.batchProgress", { done, total: days.length })}</p>
+          {progress && (
+            <p role="status" className="font-semibold text-brand">
+              {progress}
+            </p>
+          )}
           {remaining.length > 0 && (
             <>
               {remaining.some((day) => existing(day.date)) && (

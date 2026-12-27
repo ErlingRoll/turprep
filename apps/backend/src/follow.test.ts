@@ -435,3 +435,58 @@ test("dated import checks the day, identity and previously imported media before
   assert.equal(safeDayUpdate(previous, [{ previousName: null }]), false)
   assert.equal(safeDayUpdate(previous, [{ previousName: "old" }, { previousName: null }]), true)
 })
+
+test("multipart uploads are owner-only, ordered, idempotent and commit just one complete dated album", async () => {
+  const { albumPartBytes } = await import("@turprep/models")
+  const id = "f".repeat(32)
+  const date = "2027-01-01"
+  const jpg = Buffer.alloc(albumPartBytes + 700, 48)
+  jpg.set([255, 216, 255])
+  const bytes = archive({
+    "index.html": Buffer.from(
+      `<header data-trip-date="${date}"><h1>Trip</h1></header><figure data-fotofiks-id="${id}"><img src="media/001.jpg"></figure>`,
+    ),
+    "media/001.jpg": jpg,
+  })
+  const comment = Buffer.from(
+    JSON.stringify({ format: "fotofiks-days-v1", date, ids: [id], batch: "e".repeat(32) }),
+  )
+  bytes.writeUInt16LE(comment.length, bytes.length - 2)
+  const zip = Buffer.concat([bytes, comment])
+  let writes = 0
+  const client = api({
+    album: async (_token, _trip, day, album) => {
+      assert.equal(day, date)
+      assert.deepEqual(await album!.items[0].load(), jpg)
+      assert.equal(album!.items[0].fotofiksId, id)
+      writes++
+    },
+  })
+  const path = settings + "/days/" + date + "/uploads/" + randomUUID()
+  const put = (offset: number, data: Buffer, token = "owner") =>
+    client
+      .put(path + "/" + offset + "?size=" + zip.length)
+      .auth(token, { type: "bearer" })
+      .type("application/zip")
+      .send(data)
+  const first = zip.subarray(0, albumPartBytes),
+    last = zip.subarray(albumPartBytes)
+  await put(0, last, "member").expect(403)
+  await put(albumPartBytes, last).expect(404)
+  await put(0, last).expect(400)
+  await put(0, first).expect(200, { state: "receiving", received: albumPartBytes })
+  await put(0, first).expect(200, { state: "receiving", received: albumPartBytes })
+  await put(0, Buffer.alloc(albumPartBytes)).expect(409)
+  assert.equal(writes, 0)
+  await put(albumPartBytes, last).expect(200)
+  await put(albumPartBytes, last).expect(200)
+  await client.get(path).auth("member", { type: "bearer" }).expect(403)
+  let state = "processing"
+  for (let i = 0; state === "processing" && i < 100; i++) {
+    await new Promise((r) => setTimeout(r, 10))
+    state = (await client.get(path).auth("owner", { type: "bearer" }).expect(200)).body.state
+  }
+  assert.equal(state, "complete")
+  await put(albumPartBytes, last).expect(200, { state: "complete", received: zip.length })
+  assert.equal(writes, 1)
+})

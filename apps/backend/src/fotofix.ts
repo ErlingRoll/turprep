@@ -1,8 +1,10 @@
-import { readDayExport, zipTailLength } from "@turprep/models"
+import { createReadStream } from "node:fs"
+import { fingerprint } from "./album-matching.js"
+import { maxDailyBytes, readDayExport, zipTailLength } from "@turprep/models"
 import { buffer } from "node:stream/consumers"
 import { crc32 } from "node:zlib"
 import { parse, type DefaultTreeAdapterMap } from "parse5"
-import { fromBufferPromise } from "yauzl"
+import { fromBufferPromise, openPromise } from "yauzl"
 
 type Node = DefaultTreeAdapterMap["node"]
 type Element = DefaultTreeAdapterMap["element"]
@@ -46,12 +48,28 @@ function mediaType(path: string, bytes: Buffer) {
 }
 
 // Fotofix writes ZIP_STORED files. Read only its fixed paths, never extract files or run the viewer.
-export async function readFotofixAlbum(archive: Buffer) {
-  if (archive.length > maxAlbumBytes) throw new Error("Album too large")
-  const zip = await fromBufferPromise(archive, { strictFileNames: true })
-  const files = new Map<string, Buffer>()
+// Uploaded files are immutable and private for the duration of the transaction. Re-read
+// each validated stored entry at upload time so memory use doesn't grow with day size.
+export async function readFotofixAlbum(archive: Buffer | string) {
+  const disk = typeof archive === "string"
+  const limit = disk ? maxDailyBytes : maxAlbumBytes
+  const zip = disk
+    ? await openPromise(archive, { strictFileNames: true, autoClose: false })
+    : await fromBufferPromise(archive, { strictFileNames: true })
+  const files = new Map<
+    string,
+    { contentHash: string; contentType: string; load: () => Promise<Buffer> }
+  >()
+  let html: Buffer | undefined
+  let tail: Buffer
   let total = 0
   try {
+    if (zip.fileSize > limit) throw new Error("Album too large")
+    tail = disk
+      ? await buffer(
+          createReadStream(archive, { start: Math.max(0, zip.fileSize - zipTailLength) }),
+        )
+      : archive.subarray(-zipTailLength)
     if (zip.entryCount > 401) throw new Error("Too many entries")
     for await (const entry of zip.eachEntry()) {
       const path = entry.fileName
@@ -60,21 +78,38 @@ export async function readFotofixAlbum(archive: Buffer) {
         entry.compressionMethod !== 0 ||
         entry.isEncrypted() ||
         files.has(path) ||
+        (path === "index.html" && !!html) ||
+        entry.compressedSize !== entry.uncompressedSize ||
+        entry.uncompressedSize === 0 ||
         (path !== "index.html" && !mediaPath.test(path) && !posterPath.test(path)) ||
-        total > maxAlbumBytes ||
+        total > limit ||
         entry.uncompressedSize > (path === "index.html" ? 1024 * 1024 : 50 * 1024 * 1024)
       ) {
         throw new Error("Invalid Fotofix entry")
       }
       const bytes = await buffer(await zip.openReadStreamPromise(entry))
       if (crc32(bytes) !== entry.crc32) throw new Error("Corrupt entry")
-      files.set(path, bytes)
+      if (path === "index.html") {
+        html = bytes
+        continue
+      }
+      const contentHash = fingerprint(bytes)
+      const contentType = mediaType(path, bytes)
+      if (disk) {
+        const { fileDataStart } = await zip.readLocalFileHeaderPromise(entry, { minimal: true })
+        files.set(path, {
+          contentHash,
+          contentType,
+          load: loadFileRange(archive, fileDataStart, entry.uncompressedSize, contentHash),
+        })
+      } else {
+        files.set(path, { contentHash, contentType, load: async () => bytes })
+      }
     }
   } finally {
     zip.close()
   }
 
-  const html = files.get("index.html")
   if (!html) throw new Error("Missing index")
   const document = parse(html.toString("utf8"))
   const header = elements(document, "header")[0]
@@ -91,21 +126,20 @@ export async function readFotofixAlbum(archive: Buffer) {
     }
     const path = src(elements(figure, "img")[0] ?? elements(figure, "video")[0])
     if (!path || !mediaPath.test(path)) throw new Error("Invalid media reference")
-    const bytes = files.get(path)
-    if (!bytes) throw new Error("Missing or repeated file")
+    const media = files.get(path)
+    if (!media) throw new Error("Missing or repeated file")
     files.delete(path)
     return {
       fotofiksId,
-      bytes,
+      ...media,
       extension: path.slice(-3),
-      contentType: mediaType(path, bytes),
       title: text(figure, "h2"),
       caption: text(figure, "p"),
       cover: path === cover,
     }
   })
   const day = header?.attrs.find((attr) => attr.name === "data-trip-date")?.value
-  const manifest = readDayExport(archive.subarray(-zipTailLength))
+  const manifest = readDayExport(tail)
   if (
     day !== manifest?.date ||
     (manifest &&
@@ -114,4 +148,12 @@ export async function readFotofixAlbum(archive: Buffer) {
   )
     throw new Error("Mismatched trip day or photos")
   return { title: text(document, "h1") || "Fotofix", items, day }
+}
+
+function loadFileRange(path: string, start: number, size: number, hash: string) {
+  return async () => {
+    const bytes = await buffer(createReadStream(path, { start, end: start + size - 1 }))
+    if (bytes.length !== size || fingerprint(bytes) !== hash) throw new Error("Changed archive")
+    return bytes
+  }
 }

@@ -126,7 +126,7 @@ export function createFollowRepository() {
       try {
         for (const [index, item] of incoming.entries()) {
           const objectName = tripId + "/" + randomUUID() + "." + item.extension
-          const { error } = await storage.upload(objectName, item.bytes, {
+          const { error } = await storage.upload(objectName, await item.load(), {
             contentType: item.contentType,
             cacheControl: "0",
           })

@@ -24,12 +24,15 @@ export const nbFollow = {
     "Passord vises i klartekst her. Det er forskjell på store og små bokstaver. Bruk et eget passord for reisen.",
   days: "Dager og album",
   batchHelp:
-    "Velg alle dagsfilene fra «Export for Turprep» i Fotofiks. Kontroller datoene før import. Albumene er skjult til du publiserer dem.",
+    "Velg alle dagsfilene fra «Export for Turprep» i Fotofiks. Store ZIP-filer lastes opp i deler uten kvalitetstap. Albumene er skjult til du publiserer dem.",
   updateDays:
     "Alle eksisterende bilder og videoer må være med. Kommentarene beholdes. Publiser oppdaterte album på nytt.",
+  multipartUnavailable:
+    "Serveren støtter ikke delopplasting ennå. Last siden på nytt etter oppdateringen.",
+  checkingDay: "Kontrollerer og lagrer dagen …",
+  uploadPart: "Laster opp del {{part}} av {{total}}",
   chooseDays: "Velg dagsfiler fra Fotofiks",
-  invalidBatch:
-    "Velg ZIP-filer fra samme eksport, én per reisedag. Sjekk datoer, duplikater og grensen på 128 MB per dag.",
+  invalidBatch: "Velg ZIP-filer fra samme eksport, én per reisedag. Sjekk datoer og duplikater.",
   dayTotal: "{{count}} bilder og videoer",
   newAlbum: "Nytt album",
   batchProgress: "{{done}} av {{total}} dager importert",
@@ -115,12 +118,15 @@ export const enFollow: typeof nbFollow = {
     "Passwords are case-sensitive and shown here in plain text. Use a password unique to this trip.",
   days: "Days and albums",
   batchHelp:
-    "Choose all daily ZIPs from Export for Turprep in Fotofiks. Review dates before import. Albums stay hidden until published.",
+    "Choose all daily ZIPs from Export for Turprep in Fotofiks. Large ZIPs upload in parts without quality loss. Albums stay hidden until published.",
   updateDays:
     "All existing photos and videos must be included. Comments stay attached. Publish updated albums again.",
+  multipartUnavailable:
+    "The server does not support multipart uploads yet. Reload after the update.",
+  checkingDay: "Checking and saving day …",
+  uploadPart: "Uploading part {{part}} of {{total}}",
   chooseDays: "Choose daily ZIPs from Fotofiks",
-  invalidBatch:
-    "Choose ZIPs from one export, one per trip day. Check dates, duplicates and the 128 MB daily limit.",
+  invalidBatch: "Choose ZIPs from one export, one per trip day. Check dates and duplicates.",
   dayTotal: "{{count}} photos and videos",
   newAlbum: "New album",
   batchProgress: "{{done}} of {{total}} days imported",

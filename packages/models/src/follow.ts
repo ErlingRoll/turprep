@@ -12,6 +12,7 @@ export const CreateFollowPasswordSchema = z.strictObject({
 })
 
 export const FollowSettingsSchema = z.object({
+  multipart: z.boolean().optional(),
   passwords: z.array(z.object({ id: z.uuid(), password: FollowPasswordSchema })),
   days: z.array(
     z.object({
@@ -109,3 +110,12 @@ export function readDayExport(tail: Uint8Array) {
   }
   throw new Error("Invalid ZIP")
 }
+
+// Day exports are transferred sequentially. A single media file is still limited to 50 MiB.
+export const albumPartBytes = 8 * 1024 ** 2
+export const maxDailyBytes = 11 * 1024 ** 3
+export const AlbumUploadSchema = z.object({
+  received: z.number().int().nonnegative(),
+  state: z.enum(["receiving", "processing", "complete", "invalid", "conflict", "failed"]),
+})
+export type AlbumUpload = z.infer<typeof AlbumUploadSchema>

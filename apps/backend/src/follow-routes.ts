@@ -1,3 +1,4 @@
+import { registerDayUploads } from "./day-uploads.js"
 import express, { type Express, type RequestHandler } from "express"
 import { z } from "zod"
 import {
@@ -40,7 +41,10 @@ export function registerFollowRoutes(
   }
   const settings: RequestHandler<Record<string, string>> = async (req, res) => {
     res.json(
-      FollowSettingsSchema.parse(await repository.settings(res.locals.token, req.params.tripId)),
+      FollowSettingsSchema.parse({
+        ...(await repository.settings(res.locals.token, req.params.tripId)),
+        multipart: true,
+      }),
     )
   }
   owner.get("/", authorize, settings)
@@ -81,6 +85,7 @@ export function registerFollowRoutes(
     },
     settings,
   )
+  registerDayUploads(owner, authorize, repository)
   const albumPath = "/days/:date/album"
   owner.put(
     albumPath,
