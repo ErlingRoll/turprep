@@ -1,3 +1,4 @@
+import { BookSettings } from "../follow/BookSettings"
 import { useEffect, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -347,6 +348,7 @@ export function TripSettings({ accessToken, trip, onSaved, onClose, onDelete }: 
       {canManageSharing && (
         <FollowSettingsPanel key={trip.id + trip.startDate + trip.endDate} accessToken={accessToken} trip={trip} />
       )}
+      {canManageSharing && <BookSettings accessToken={accessToken} key={trip.id} tripId={trip.id} />}
       <TripSharingSettings
         accessToken={accessToken}
         onCanManageChange={setCanManageSharing}

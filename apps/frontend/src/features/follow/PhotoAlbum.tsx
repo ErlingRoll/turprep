@@ -7,9 +7,13 @@ import { PhotoComments, type PhotoProps } from "./PhotoComments"
 import { PhotoViewerContext, photoButtonId } from "./photo-viewer-context"
 import { PhotoSlide } from "./PhotoSlide"
 
-type MediaProps = Pick<PhotoProps, "item" | "client" | "onDenied"> & { lazy: boolean }
+type MediaProps = Pick<PhotoProps, "item" | "client" | "onDenied"> & {
+  lazy: boolean
+  book?: boolean
+  cover?: boolean
+}
 
-function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
+export function MediaFrame({ item, client, onDenied, lazy, book, cover }: MediaProps) {
   const { t } = useTranslation()
   const frame = useRef<HTMLDivElement>(null)
   const [requested, setRequested] = useState(false)
@@ -17,7 +21,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const viewer = useContext(PhotoViewerContext)!
-  const selected = viewer.activeId === item.id
+  const selected = !cover && viewer.activeId === item.id
   const adjacent = viewer.previousId === item.id || viewer.nextId === item.id
   const load =
     !lazy || requested || selected || adjacent || typeof IntersectionObserver === "undefined"
@@ -86,7 +90,11 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
   return (
     <div
       ref={frame}
-      className="relative grid aspect-[3/2] max-h-[72svh] w-full place-items-center overflow-hidden text-sm text-muted"
+      className={
+        book && url
+          ? "album-photo"
+          : "relative grid aspect-[3/2] max-h-[72svh] w-full place-items-center overflow-hidden text-sm text-muted"
+      }
     >
       {/* The feed owns the protected URL and its lifetime, even in fullscreen. */}
       {selected &&
@@ -102,7 +110,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
           </p>
           <button
             type="button"
-            id={photoButtonId(item.id)}
+            id={cover ? undefined : photoButtonId(item.id)}
             className="mt-2 rounded-xl border border-border px-3 py-2 font-semibold text-brand"
             onClick={restart}
           >
@@ -111,11 +119,15 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
         </div>
       ) : item.kind === "photo" ? (
         <button
-          id={photoButtonId(item.id)}
+          id={cover ? undefined : photoButtonId(item.id)}
           type="button"
           aria-label={t("follow.openPhoto", { title: item.title || item.caption })}
           aria-haspopup="dialog"
-          className="absolute inset-0 grid cursor-zoom-in place-items-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand"
+          className={
+            book && url
+              ? "w-full cursor-zoom-in"
+              : "absolute inset-0 grid cursor-zoom-in place-items-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand"
+          }
           onClick={() => viewer.open(item.id)}
         >
           {url ? (
@@ -123,7 +135,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
               src={url}
               alt={item.title || item.caption}
               onError={retryDecode}
-              className="absolute inset-0 size-full object-contain"
+              className={book ? undefined : "absolute inset-0 size-full object-contain"}
             />
           ) : (
             t("common.loading")
@@ -133,7 +145,11 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
         <p>{t("common.loading")}</p>
       ) : (
         <video
-          className="absolute inset-0 size-full rounded-2xl bg-surface-inset object-contain"
+          className={
+            book
+              ? undefined
+              : "absolute inset-0 size-full rounded-2xl bg-surface-inset object-contain"
+          }
           src={url}
           playsInline
           controls

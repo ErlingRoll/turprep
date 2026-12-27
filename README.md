@@ -221,3 +221,22 @@ Route an upload's requests to the same API process, with private writable tempor
 Open **Sync Turprep captions** from the Album panel in local Fotofiks. Sign in to Turprep as the trip owner, select the trip and review the proposed changes. **Save selected** updates titles and captions in place, including any selected clears. Published albums stay published. Refresh after a conflict and select the remaining changes again.
 
 The signed-in `/fotofiks` page accepts a one-time text snapshot from its loopback opener. It matches only unique Fotofiks IDs across the chosen trip, skipping legacy or ambiguous entries. The owner-only GET and PATCH routes at `/api/trips/:tripId/follow/captions` use the existing media permissions. Each write checks the reviewed row, source ID, date, position and previous text. Deploy the backend before the frontend. No additional migration is needed.
+
+### Fotofiks photo book
+
+Apply `supabase/migrations/20260808019000_fotofiks_books.sql` after the media ID
+migration, then deploy the backend and frontend. This adds an optional layout
+per trip, with owner-only writes. The follower RPC checks the current token,
+trip dates and publication of every photo before returning the layout.
+
+Use **Save Turprep layout** in Fotofiks, then **Fotobok → Velg oppsett** in the
+trip settings. **Privat forhåndsvisning** opens a temporary preview in another
+tab using existing published photos. Keep the settings tab open and use the
+trip's follower password if prompted. No layout is saved by previewing.
+**Lagre oppsett for følgere** replaces just the layout. Save a fresh layout
+after design, cover or chapter changes. Photo captions come from the live album.
+
+Followers can choose **Fotobok** or open `/follow/<trip-id>?view=book` to read
+without discussion controls. When no complete layout is available, the reader
+shows a chronological gallery of the published media. The regular Album view
+retains its comments, day controls and publication settings.

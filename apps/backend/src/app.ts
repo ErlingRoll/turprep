@@ -74,6 +74,8 @@ import {
 } from "./sharing-email.js"
 import { PRODUCT_NAME } from "./brand.js"
 import { createFollowRepository, type FollowRepository } from "./follow-repository.js"
+import { registerBookRoutes } from "./book-routes.js"
+import { books } from "./book-repository.js"
 import { registerFollowRoutes } from "./follow-routes.js"
 
 type AuthenticatedRequest = Request & {
@@ -82,6 +84,7 @@ type AuthenticatedRequest = Request & {
 }
 
 export type AppDependencies = {
+  bookRepository?: typeof books
   followRepository?: FollowRepository
   authService?: AuthService
   tripRepository?: TripRepository
@@ -200,7 +203,9 @@ export function createApp(dependencies: AppDependencies = {}) {
     .map((origin) => origin.trim())
 
   app.use(cors({ origin: allowedOrigins }))
+  app.use("/api/trips/:tripId/follow/book", express.json({ limit: "10mb" }))
   app.use(express.json())
+  const followRepository = dependencies.followRepository ?? createFollowRepository()
   registerFollowRoutes(
     app,
     (request, response, next) =>
@@ -209,8 +214,10 @@ export function createApp(dependencies: AppDependencies = {}) {
         response.locals.token = (request as AuthenticatedRequest).accessToken
         next()
       }),
-    dependencies.followRepository ?? createFollowRepository(),
+    followRepository,
   )
+  // Reuse the owner bearer and guest credential middleware installed above.
+  registerBookRoutes(app, followRepository, dependencies.bookRepository ?? books)
 
   app.get("/api/health", (_request: Request, response: Response) => {
     response.json({

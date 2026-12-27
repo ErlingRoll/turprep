@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { useParams } from "react-router-dom"
+import { BookReader } from "./BookReader"
+import { useParams, useSearchParams } from "react-router-dom"
 import { FollowPasswordSchema } from "@turprep/models"
 import { LanguageSwitcher } from "../../components/LanguageSwitcher"
 import { ThemeToggle } from "../../components/ThemeToggle"
@@ -38,6 +39,7 @@ function FollowView({ tripId }: { tripId: string }) {
   // null prompts for a choice. An empty saved name means read-only mode.
   const [name, chooseName] = useFollowerPreference("turprep-follower-name")
   const [loadingMode, setLoadingMode] = useFollowerPreference("turprep-follower-loading")
+  const [params] = useSearchParams()
   const lazy = loadingMode !== "all"
 
   function submit(event: FormEvent) {
@@ -49,6 +51,18 @@ function FollowView({ tripId }: { tripId: string }) {
     }
     setPassword("")
     void open(pass.data, remember)
+  }
+  if (view && params.get("view") === "book") {
+    return (
+      <BookReader
+        tripId={tripId}
+        days={view.feed.days}
+        title={view.feed.name}
+        client={view.client}
+        lazy={lazy}
+        onDenied={retry}
+      />
+    )
   }
   return (
     <>

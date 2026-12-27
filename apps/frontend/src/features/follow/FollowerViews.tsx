@@ -13,8 +13,8 @@ type FollowerViewsProps = {
 }
 
 export function FollowerViews({ days, lazy, onLazyChange, children }: FollowerViewsProps) {
-  const { t } = useTranslation()
-  const [params] = useSearchParams()
+  const { t, i18n } = useTranslation()
+  const [params, setParams] = useSearchParams()
   const startInAlbum = params.get("view") === "album"
   const [overview, setOverview] = useState(!startInAlbum)
   const [albumOpened, setAlbumOpened] = useState(startInAlbum)
@@ -72,6 +72,26 @@ export function FollowerViews({ days, lazy, onLazyChange, children }: FollowerVi
             </button>
           ))}
         </div>
+        {days.some((day) => day.media.length > 0) && (
+          <button
+            type="button"
+            className="flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 hover:bg-surface-muted"
+            onClick={() => setParams({ view: "book" })}
+          >
+            <svg
+              aria-hidden="true"
+              className="size-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            >
+              <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+            </svg>
+            {i18n.language.startsWith("en") ? "Photo book" : "Fotobok"}
+          </button>
+        )}
         {!overview && days.some((day) => day.media.length > 0) && (
           <label className="flex cursor-pointer items-center gap-2">
             <input

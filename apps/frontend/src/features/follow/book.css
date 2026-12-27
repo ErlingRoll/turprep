@@ -1,0 +1,182 @@
+/* Scoped from Fotofiks backend/album.html. Only the protected media
+   controls and fullscreen dialog are supplied by Turprep. */
+.fotofiks {
+    min-height: 100svh;
+    & {
+      color-scheme: dark;
+      background: #14111c;
+      color: #f5f1fc;
+      font: 16px/1.55 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+
+    header {
+      padding: clamp(2.5rem, 9vw, 7rem) 1.5rem clamp(2rem, 5vw, 4rem);
+      text-align: center;
+      border-bottom: 1px solid #322943;
+      background: radial-gradient(ellipse at 50% 0%, #322547, #14111c 72%);
+    }
+    h1 {
+      max-width: 64rem;
+      margin: 0 auto .5rem;
+      font: 400 clamp(2.25rem, 7vw, 5rem)/1.05 Georgia, serif;
+      letter-spacing: -.045em;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
+    }
+    header p { margin: 0; color: #c4bed3; font-size: .9rem; }
+    header:has(.album-cover) { padding-top: clamp(1.5rem, 5vw, 3.5rem); }
+    .album-cover {
+      width: min(100%, 76rem);
+      margin: clamp(1.5rem, 4vw, 3rem) auto 0;
+      overflow: hidden;
+      border: 1px solid #322943;
+      border-radius: .9rem;
+    }
+    .album-cover img { max-height: min(80rem, max(88svh, 67vw)); }
+    main {
+      max-width: 76rem;
+      margin: 0 auto;
+      padding: clamp(1rem, 4vw, 3rem);
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(1rem, 3vw, 2.25rem);
+      align-items: start;
+    }
+    figure {
+      margin: 0;
+      overflow: hidden;
+      background: #201b2a;
+      border: 1px solid #322943;
+      border-radius: .9rem;
+    }
+    figure:only-child {
+      grid-column: 1 / -1;
+      width: min(100%, 56rem);
+      justify-self: center;
+    }
+    img, video {
+      display: block;
+      width: 100%;
+      max-height: min(70svh, 45rem);
+      min-height: 8rem;
+      object-fit: contain;
+      background: #100d17;
+    }
+    img[width] { height: auto; }
+    .album-cover img { aspect-ratio: 3 / 2; }
+    video { aspect-ratio: 16 / 9; }
+    figcaption {
+      padding: 1rem 1.2rem 1.2rem;
+      overflow-wrap: anywhere;
+    }
+    h2 { margin: 0; color: #f5f1fc; font: 400 1.5rem/1.15 Georgia, serif; }
+    figcaption p { margin: 0; color: #c4bed3; font-size: .95rem; white-space: pre-wrap; }
+    h2 + p { margin-top: .5rem; }
+    .playful figcaption { text-align: center; background: #35253f; }
+    .playful h2 { color: #f8c1db; font-family: ui-rounded, "Segoe UI", system-ui, sans-serif; font-weight: 700; }
+    .playful p { color: #f0cbdc; }
+    .artsy figcaption { border-inline-start: .2rem solid #b9a5ff; }
+    .artsy h2 { color: #e1d6ff; font-style: italic; }
+    .empty { text-align: center; color: #c4bed3; }
+
+    &.book {
+      --paper: #faf9f5;
+      --ink: #24261f;
+      --muted: #63675c;
+      --face: Georgia, "Times New Roman", serif;
+      --gutter: clamp(1.15rem, 6vw, 6rem);
+      color-scheme: light;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    &.book.ink { --paper: #15191c; --ink: #f2f1e8; --muted: #b5bdbf; color-scheme: dark; }
+    &.book.sand { --paper: #f1e5d5; --ink: #422e23; --muted: #77523e; }
+    &.book.sans { --face: system-ui, sans-serif; }
+    &.book header, &.book main {
+      width: min(100%, 94rem);
+      margin: 0 auto;
+      padding: 0 var(--gutter);
+      background: transparent;
+      border: 0;
+    }
+    &.book header { padding-top: clamp(2rem, 6vw, 6rem); }
+    &.book h1, &.book h2 { font-family: var(--face); color: var(--ink); }
+    &.book h1 { font-size: clamp(2.4rem, 6.5vw, 6.75rem); margin-bottom: 1rem; }
+    &.book header p, .chapter span {
+      text-transform: uppercase;
+      font: 600 .68rem/1.3 system-ui, sans-serif;
+      letter-spacing: .2em;
+      color: var(--muted);
+    }
+    &.book .album-cover, &.book figure {
+      max-width: none;
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+    }
+    &.book .album-cover { margin-top: clamp(1.75rem, 5vw, 4.5rem); }
+    &.book main { padding-bottom: var(--gutter); }
+    &.book main > * { margin-top: clamp(3.25rem, 8vw, 8rem); }
+    &.book .chapter {
+      display: flex;
+      align-items: center;
+      gap: clamp(.8rem, 2vw, 1.75rem);
+      overflow-wrap: anywhere;
+      font-size: clamp(1.8rem, 4vw, 3.8rem);
+      letter-spacing: -.035em;
+    }
+    .chapter::after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: var(--muted);
+      opacity: .42;
+    }
+    .chapter + .spread { margin-top: clamp(1.4rem, 3vw, 3rem); }
+    .spread { display: grid; gap: clamp(1.2rem, 2.2vw, 2rem); }
+    .spread-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spread-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    &.book .spread figure { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: .9rem; }
+    &.book .spread .album-photo { align-self: center; }
+    &.book img, &.book video { min-height: 0; max-height: 86svh; background: transparent; }
+    &.book figcaption { padding: 0; background: transparent; border: 0; }
+    &.book figcaption h2 { font-size: clamp(1.2rem, 2.2vw, 1.8rem); letter-spacing: -.025em; }
+    &.book figcaption p { color: var(--muted); max-width: 58ch; text-wrap: pretty; }
+    &.book .playful figcaption p { margin-inline: auto; }
+    &.book .album-photo:focus-visible { outline-color: var(--ink); outline-offset: -4px; }
+    @media (min-width: 42.01rem) {
+      .feature, .details { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); }
+      &.book .details figure { display: block; grid-row: auto; align-self: center; }
+      &.book .details figure:first-child { grid-row: span 2; }
+      .details figcaption { padding-top: .6rem; }
+      .details figure:not(:first-child) img { max-height: 37svh; }
+      &.book .panorama { margin-inline: calc(-.75 * var(--gutter)); }
+      &.book .opener { padding: 1rem 9% 3rem; }
+    }
+    @media (max-width: 42rem) {
+      .spread { grid-template-columns: 1fr; gap: 2.25rem; }
+      &.book .spread figure { display: block; }
+      &.book figcaption { margin-top: .85rem; }
+    }
+
+    .introduction, .description {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-width: 60ch;
+      color: var(--muted, #c4bed3);
+      font: 1rem/1.6 system-ui, sans-serif;
+    }
+    .introduction { margin: 1.25rem auto 0; }
+    &.book .chapter + .description { margin-top: .85rem; }
+    &.book .description + .spread { margin-top: 2rem; }
+
+    .album-photo { display: block; cursor: zoom-in; }
+    .album-photo:focus-visible { outline: 3px solid #daccf9; outline-offset: -4px; }
+    @media (max-width: 40rem) {
+      .gallery { grid-template-columns: minmax(0, 1fr); }
+    }
+}

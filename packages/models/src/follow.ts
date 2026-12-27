@@ -119,3 +119,5 @@ export const AlbumUploadSchema = z.object({
   state: z.enum(["receiving", "processing", "complete", "invalid", "conflict", "failed"]),
 })
 export type AlbumUpload = z.infer<typeof AlbumUploadSchema>
+
+export * from "./book.js"
