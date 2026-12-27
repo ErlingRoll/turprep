@@ -23,11 +23,19 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
   })
   const clock = (value: string) => timeFormat.format(new Date("2000-01-01T" + value + ":00Z"))
 
+  const [oldest, setOldest] = useState(false)
   if (!days.length) return <p className="text-muted">{t("follow.empty")}</p>
-  const feedDays = [...days].reverse()
+  const feedDays = oldest ? days : [...days].reverse()
   return (
     <>
-      <FollowerDayNav days={days} />
+      <button
+        type="button"
+        className="mb-3 rounded-xl border border-border px-3 py-2 text-sm font-semibold text-brand"
+        onClick={() => setOldest((v) => !v)}
+      >
+        {t(oldest ? "follow.newest" : "follow.oldest")}
+      </button>
+      <FollowerDayNav days={days} oldest={oldest} />
       <PhotoViewer days={feedDays}>
         <div className="grid gap-6">
           {feedDays.map((day) => (
@@ -78,19 +86,20 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
   )
 }
 
-function FollowerDayNav({ days }: { days: FollowTrip["days"] }) {
+function FollowerDayNav({ days, oldest }: { days: FollowTrip["days"]; oldest: boolean }) {
   const { t } = useTranslation()
   const [date, setDate] = useState(days.at(-1)?.date)
   const index = days.findIndex((day) => day.date === date)
 
   useLayoutEffect(() => {
-    // The feed runs newest first. Previous and next follow calendar order.
+    // Previous and next always follow calendar order.
     const sections = days.map((day) => document.getElementById(dayId(day.date))!)
     if (!sections.length) return
     function trackDay() {
       const top = parseFloat(getComputedStyle(sections[0]).scrollMarginTop) + 1
-      const current = sections.findIndex((section) => section.getBoundingClientRect().top <= top)
-      setDate((days[current] ?? days.at(-1))?.date)
+      const visible = (section: HTMLElement) => section.getBoundingClientRect().top <= top
+      const current = oldest ? sections.findLastIndex(visible) : sections.findIndex(visible)
+      setDate((days[current] ?? (oldest ? days[0] : days.at(-1)))?.date)
     }
     const resize = new ResizeObserver(trackDay)
     for (const section of sections) resize.observe(section)
@@ -102,7 +111,7 @@ function FollowerDayNav({ days }: { days: FollowTrip["days"] }) {
       window.removeEventListener("resize", trackDay)
       resize.disconnect()
     }
-  }, [days])
+  }, [days, oldest])
 
   if (index < 0) return null
   const arrow =

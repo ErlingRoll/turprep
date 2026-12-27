@@ -1,3 +1,4 @@
+import { DayImports } from "./DayImports"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { FollowPasswordSchema, type FollowSettings, type TripDetail } from "@turprep/models"
@@ -225,6 +226,14 @@ export function FollowSettingsPanel({
             <h5 className="font-semibold text-brand">{t("follow.days")}</h5>
             <p className="mt-1 text-sm text-muted">{t("follow.dayInfo")}</p>
           </div>
+          <DayImports
+            key={trip.id}
+            trip={trip}
+            settings={settings}
+            upload={api.datedAlbum}
+            setBusy={setBusy}
+            onSaved={setSettings}
+          />
           <div className="grid gap-3 rounded-2xl border border-border-card p-4">
             <select
               aria-label={t("follow.days")}

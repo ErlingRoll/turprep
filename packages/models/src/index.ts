@@ -153,3 +153,4 @@ export type {
   TripItemPreferenceValue,
   TripItemType,
 } from "./preferences.js"
+export { readDayExport, zipTailLength } from "./follow.js"

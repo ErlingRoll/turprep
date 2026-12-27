@@ -98,8 +98,19 @@ export function registerFollowRoutes(
     },
     async (req, res, next) => {
       const album = await readFotofixAlbum(req.body).catch(() => null)
-      if (!album) return void res.sendStatus(400)
-      await repository.album(res.locals.token, req.params.tripId, req.params.date, album)
+      if (
+        !album ||
+        (album.day && album.day !== req.params.date) ||
+        (req.query.dated === "1" && !album.day)
+      )
+        return void res.sendStatus(400)
+      const result = await repository.album(
+        res.locals.token,
+        req.params.tripId,
+        req.params.date,
+        album,
+      )
+      if (result === "conflict") return void res.sendStatus(409)
       next()
     },
     settings,
@@ -143,7 +154,8 @@ export function registerFollowRoutes(
   guest.get<Record<string, string>>("/", async (req, res) => {
     const data = await repository.read(req.params.tripId, res.locals.credential)
     if (!data) return void res.sendStatus(403)
-    const schema = typeof res.locals.credential === "string" ? FollowResponseSchema : FollowTripSchema
+    const schema =
+      typeof res.locals.credential === "string" ? FollowResponseSchema : FollowTripSchema
     res.json(schema.parse(data))
   })
   guest.get<Record<string, string>>("/media/:id", async (req, res) => {

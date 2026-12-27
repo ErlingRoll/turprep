@@ -39,6 +39,8 @@ export function manageFollow(tripId: string, token: string) {
     addPassword: (password: string) => request("/passwords", "POST", { password }),
     revoke: (id: string) => request("/passwords/" + id, "DELETE"),
     visibility: (date: string, value: FollowVisibility) => request("/days/" + date, "PUT", value),
+    datedAlbum: (date: string, file: File) =>
+      request("/days/" + date + "/album?dated=1", "PUT", file),
     album: (date: string, file?: File) =>
       request("/days/" + date + "/album", file ? "PUT" : "DELETE", file),
   }

@@ -6,7 +6,7 @@ import {
   type PhotoCommentInput,
 } from "@turprep/models"
 import { createAnonymousSupabaseClient, createUserSupabaseClient } from "./supabase.js"
-import { matchAlbum } from "./album-matching.js"
+import { matchAlbum, safeDayUpdate } from "./album-matching.js"
 import type { readFotofixAlbum } from "./fotofix.js"
 
 type Album = Awaited<ReturnType<typeof readFotofixAlbum>>
@@ -98,6 +98,20 @@ export function createFollowRepository() {
             return new Uint8Array(await result.data.arrayBuffer())
           })
         : []
+      if (album?.day) {
+        // Never silently discard prior photos or move their comments between days.
+        const ids = incoming.flatMap((item) => (item.fotofiksId ? [item.fotofiksId] : []))
+        if (!safeDayUpdate(current.data, matches)) return "conflict"
+        const elsewhere = await db
+          .from("trip_follow_media")
+          .select("fotofiks_id")
+          .eq("trip_id", tripId)
+          .neq("trip_date", date)
+          .in("fotofiks_id", ids)
+          .limit(1)
+        if (elsewhere.error) throw elsewhere.error
+        if (elsewhere.data.length) return "conflict"
+      }
       const items = []
       async function cleanup(paths: string[]) {
         if (!paths.length) return

@@ -23,6 +23,22 @@ export const nbFollow = {
   plaintext:
     "Passord vises i klartekst her. Det er forskjell på store og små bokstaver. Bruk et eget passord for reisen.",
   days: "Dager og album",
+  batchHelp:
+    "Velg alle dagsfilene fra «Export for Turprep» i Fotofiks. Kontroller datoene før import. Albumene er skjult til du publiserer dem.",
+  updateDays:
+    "Alle eksisterende bilder og videoer må være med. Kommentarene beholdes. Publiser oppdaterte album på nytt.",
+  chooseDays: "Velg dagsfiler fra Fotofiks",
+  invalidBatch:
+    "Velg ZIP-filer fra samme eksport, én per reisedag. Sjekk datoer, duplikater og grensen på 128 MB per dag.",
+  dayTotal: "{{count}} bilder og videoer",
+  newAlbum: "Nytt album",
+  batchProgress: "{{done}} av {{total}} dager importert",
+  uploadDays_one: "Importer én dag",
+  uploadDays_other: "Importer {{count}} dager",
+  batchFailed: "Importen stoppet. Sjekk den første uferdige dagen og prøv igjen.",
+  dayConflict: "Et bilde mangler eller finnes på en annen dag. Kontroller datoene i Fotofiks.",
+  oldest: "Vis eldste dag først",
+  newest: "Vis nyeste dag først",
   dayInfo:
     "Alle dager er publisert som standard. Følgere ser reisens navn, datoer, dagstitler og aktiviteter med klokkeslett. Kartet viser navn og nøyaktig plassering for overnattingssteder. Skjul innsjekkingsdagen for å skjule et overnattingssted. Uten overnattingssteder på kartet vises omtrentlige aktivitetssteder. Album publiseres separat.",
   publish: "Publiser dag",
@@ -98,6 +114,23 @@ export const enFollow: typeof nbFollow = {
   plaintext:
     "Passwords are case-sensitive and shown here in plain text. Use a password unique to this trip.",
   days: "Days and albums",
+  batchHelp:
+    "Choose all daily ZIPs from Export for Turprep in Fotofiks. Review dates before import. Albums stay hidden until published.",
+  updateDays:
+    "All existing photos and videos must be included. Comments stay attached. Publish updated albums again.",
+  chooseDays: "Choose daily ZIPs from Fotofiks",
+  invalidBatch:
+    "Choose ZIPs from one export, one per trip day. Check dates, duplicates and the 128 MB daily limit.",
+  dayTotal: "{{count}} photos and videos",
+  newAlbum: "New album",
+  batchProgress: "{{done}} of {{total}} days imported",
+  uploadDays_one: "Import one day",
+  uploadDays_other: "Import {{count}} days",
+  batchFailed: "Import stopped. Check the first unfinished day and retry.",
+  dayConflict:
+    "A photo is missing or already assigned to another day. Check the dates in Fotofiks.",
+  oldest: "Show oldest day first",
+  newest: "Show newest day first",
   dayInfo:
     "All days are published by default. Followers see the trip name, dates, day titles, activities and times. The map shows accommodation names and exact locations. Hide the check-in day to hide a stay. If no stays are mapped, approximate activity locations appear instead. Albums are published separately.",
   publish: "Publish day",

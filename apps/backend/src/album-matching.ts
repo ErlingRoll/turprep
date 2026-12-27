@@ -35,3 +35,11 @@ export async function matchAlbum(
   }
   return matches
 }
+
+export function safeDayUpdate(
+  existing: StoredMedia[],
+  incoming: { previousName: string | null }[],
+) {
+  const matched = new Set(incoming.map((item) => item.previousName))
+  return existing.every((item) => matched.has(item.object_name))
+}

@@ -197,3 +197,7 @@ FRONTEND_APP_URL=https://turprep.com
 Add `https://turprep.com` as the Supabase Site URL and OAuth redirect URL. Use a
 verified Turprep sender domain for sharing email notifications before enabling
 production email delivery.
+
+### Import a trip from Fotofiks
+
+Under **Dager og album**, choose the dated ZIPs from one Fotofiks export together. The review reads only their ZIP comments and checks for repeated photos, incompatible batches and dates outside this trip. Each request contains one complete day, up to the existing daily limits. The server checks the date against the HTML and the ordered project IDs against the media. Replacements must retain the existing media, and cannot reuse project IDs from other days. Finish one import before starting another. Correct a conflict in the source project before retrying. Completed days remain saved if a later day fails. Retry in the open review to resume. Each imported day stays unpublished until the owner publishes it. Followers can switch between oldest and newest first. Deploy the backend before the frontend. No new migration is required for this change.

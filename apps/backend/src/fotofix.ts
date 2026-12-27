@@ -1,3 +1,4 @@
+import { readDayExport, zipTailLength } from "@turprep/models"
 import { buffer } from "node:stream/consumers"
 import { crc32 } from "node:zlib"
 import { parse, type DefaultTreeAdapterMap } from "parse5"
@@ -103,5 +104,14 @@ export async function readFotofixAlbum(archive: Buffer) {
       cover: path === cover,
     }
   })
-  return { title: text(document, "h1") || "Fotofix", items }
+  const day = header?.attrs.find((attr) => attr.name === "data-trip-date")?.value
+  const manifest = readDayExport(archive.subarray(-zipTailLength))
+  if (
+    day !== manifest?.date ||
+    (manifest &&
+      (manifest.ids.length !== items.length ||
+        items.some((item, i) => item.fotofiksId !== manifest.ids[i])))
+  )
+    throw new Error("Mismatched trip day or photos")
+  return { title: text(document, "h1") || "Fotofix", items, day }
 }

@@ -83,3 +83,29 @@ export type FollowVisibility = z.infer<typeof FollowVisibilitySchema>
 export type FollowTrip = z.infer<typeof FollowTripSchema>
 export type FollowMedia = z.infer<typeof FollowMediaSchema>
 export type PhotoCommentInput = z.infer<typeof PhotoCommentInputSchema>
+
+// The bounded ZIP comment lets the browser preview a batch without unpacking any media.
+const DayExportSchema = z.strictObject({
+  format: z.literal("fotofiks-days-v1"),
+  date: DateOnlySchema,
+  batch: z.string().regex(/^[a-f0-9]{32}$/),
+  ids: z
+    .array(z.string().regex(/^[a-f0-9]{32}$/))
+    .min(1)
+    .max(200),
+})
+
+export const zipTailLength = 65535 + 22
+export function readDayExport(tail: Uint8Array) {
+  const view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength)
+  for (let i = tail.length - 22; i >= 0; i--) {
+    if (
+      view.getUint32(i, true) !== 0x06054b50 ||
+      i + 22 + view.getUint16(i + 20, true) !== tail.length
+    )
+      continue
+    if (i + 22 === tail.length) return null
+    return DayExportSchema.parse(JSON.parse(new TextDecoder().decode(tail.subarray(i + 22))))
+  }
+  throw new Error("Invalid ZIP")
+}

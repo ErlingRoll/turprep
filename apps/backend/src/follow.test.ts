@@ -397,3 +397,41 @@ test("Fotofiks IDs are imported and invalid or repeated IDs are rejected", async
   await assert.rejects(readFotofixAlbum(zip(one, one)), /Invalid Fotofiks ID/)
   await assert.rejects(readFotofixAlbum(zip("bad", two)), /Invalid Fotofiks ID/)
 })
+
+test("dated import checks the day, identity and previously imported media before changing an album", async () => {
+  const id = "a".repeat(32)
+  function make(date: string, ids = [id]) {
+    const bytes = archive({
+      "index.html": Buffer.from(
+        `<header data-trip-date="${date}"><h1>Sample</h1></header><figure data-fotofiks-id="${id}"><img src="media/001.jpg"></figure>`,
+      ),
+      "media/001.jpg": Buffer.from("ffd8ff", "hex"),
+    })
+    const comment = Buffer.from(
+      JSON.stringify({ format: "fotofiks-days-v1", date, ids, batch: "b".repeat(32) }),
+    )
+    bytes.writeUInt16LE(comment.length, bytes.length - 2)
+    return Buffer.concat([bytes, comment])
+  }
+  let writes = 0
+  const client = api({
+    album: async () => {
+      writes++
+      return undefined
+    },
+  })
+  const send = (bytes: Buffer) =>
+    client
+      .put(settings + "/days/2027-01-01/album?dated=1")
+      .auth("owner", { type: "bearer" })
+      .type("application/zip")
+      .send(bytes)
+  await send(make("2027-01-02")).expect(400)
+  await send(make("2027-01-01", ["c".repeat(32)])).expect(400)
+  await send(make("2027-01-01")).expect(200)
+  assert.equal(writes, 1)
+  const { safeDayUpdate } = await import("./album-matching.js")
+  const previous = [{ object_name: "old", content_hash: null }]
+  assert.equal(safeDayUpdate(previous, [{ previousName: null }]), false)
+  assert.equal(safeDayUpdate(previous, [{ previousName: "old" }, { previousName: null }]), true)
+})
