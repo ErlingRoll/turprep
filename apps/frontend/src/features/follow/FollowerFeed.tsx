@@ -43,7 +43,7 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
               <article
                 id={dayId(day.date)}
                 tabIndex={-1}
-                className="min-w-0 scroll-mt-20 rounded-3xl border border-border-card bg-surface p-4 shadow-card sm:p-7"
+                className="min-w-0 scroll-mt-20 rounded-3xl border border-border-card bg-surface p-4 shadow-card sm:p-7 lg:scroll-mt-2"
               >
                 <time className="text-sm font-bold text-gold-text" dateTime={day.date}>
                   {formatDate(day.date)}
@@ -96,7 +96,9 @@ function FollowerDayNav({ days, oldest }: { days: FollowTrip["days"]; oldest: bo
     const sections = days.map((day) => document.getElementById(dayId(day.date))!)
     if (!sections.length) return
     function trackDay() {
-      const top = parseFloat(getComputedStyle(sections[0]).scrollMarginTop) + 1
+      // Match scrollIntoView: the desktop page already reserves the sticky header.
+      const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+      const top = padding + parseFloat(getComputedStyle(sections[0]).scrollMarginTop) + 1
       const visible = (section: HTMLElement) => section.getBoundingClientRect().top <= top
       const current = oldest ? sections.findLastIndex(visible) : sections.findIndex(visible)
       setDate((days[current] ?? (oldest ? days[0] : days.at(-1)))?.date)
