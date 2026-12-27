@@ -103,8 +103,11 @@ Shared models belong in `packages/models/src`. Define each model's Zod schema th
 
 ## Following a trip
 
-In **Reiseinnstillinger → Følg reisen**, the owner can copy the trip's
-`/follow/:tripId` link, choose or generate multiple passwords and delete them individually.
+In **Reiseinnstillinger → Følg reisen**, the owner can copy a link that opens
+**Reiseoversikt** (`/follow/:tripId`) or **Album** (`/follow/:tripId?view=album`).
+Both links use the same trip passwords and published content. Followers can
+switch views after opening either link. The owner can choose or generate
+multiple passwords and delete them individually.
 Custom passwords are case-sensitive and accept 1–64 characters. Leading and trailing
 whitespace is trimmed. Use a different password for each person. Passwords are
 stored in plaintext and visible to the owner. They are separate from Supabase

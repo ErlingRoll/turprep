@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { useSearchParams } from "react-router-dom"
 import type { FollowTrip } from "@turprep/models"
 import { FollowOverview } from "./FollowOverview"
 import { goToDay } from "./follow-day"
@@ -13,8 +14,10 @@ type FollowerViewsProps = {
 
 export function FollowerViews({ days, lazy, onLazyChange, children }: FollowerViewsProps) {
   const { t } = useTranslation()
-  const [overview, setOverview] = useState(true)
-  const [albumOpened, setAlbumOpened] = useState(false)
+  const [params] = useSearchParams()
+  const startInAlbum = params.get("view") === "album"
+  const [overview, setOverview] = useState(!startInAlbum)
+  const [albumOpened, setAlbumOpened] = useState(startInAlbum)
   const feed = useRef<HTMLDivElement>(null)
   const targetDay = useRef<string | null>(null)
 
@@ -37,13 +40,13 @@ export function FollowerViews({ days, lazy, onLazyChange, children }: FollowerVi
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm font-semibold text-brand">
-        <div className="grid w-full grid-cols-2 rounded-2xl border border-border-card bg-surface p-1 sm:w-auto">
+        <div className="grid w-full max-w-3xl grid-cols-2 rounded-2xl border border-border-card bg-surface p-1 shadow-card min-[360px]:text-base">
           {(["overview", "feed"] as const).map((mode) => (
             <button
               type="button"
               key={mode}
               aria-pressed={overview === (mode === "overview")}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 hover:bg-surface-muted aria-pressed:bg-brand-surface aria-pressed:text-on-brand sm:px-6"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 hover:bg-surface-muted aria-pressed:bg-brand-surface aria-pressed:text-on-brand"
               onClick={() => switchView(mode === "overview")}
             >
               <svg

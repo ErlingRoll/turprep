@@ -12,7 +12,7 @@ const button =
 const primary =
   "rounded-xl bg-brand-surface px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-surface-hover disabled:opacity-50"
 
-function Copy({ value }: { value: string }) {
+function Copy({ value, label }: { value: string; label?: string }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -34,6 +34,7 @@ function Copy({ value }: { value: string }) {
       }}
     >
       {t(copied ? "follow.copied" : "follow.copy")}
+      {label && <span className="sr-only"> {label}</span>}
     </button>
   )
 }
@@ -64,7 +65,10 @@ export function FollowSettingsPanel({
   const origin =
     import.meta.env.VITE_APP_URL?.trim() ||
     (hostedFromLocal ? "https://" + PRODUCT_DOMAIN : window.location.origin)
-  const url = new URL(path, origin).href
+  const links = [
+    { label: t("follow.overview"), href: path },
+    { label: t("follow.feed"), href: path + "?view=album" },
+  ]
   const day = settings?.days.find((x) => x.date === date)
   const published = day?.published ?? true
 
@@ -141,24 +145,29 @@ export function FollowSettingsPanel({
       </div>
       {settings && (
         <fieldset disabled={busy} className="grid min-w-0 gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              aria-label={t("follow.link")}
-              className="min-w-0 flex-1 rounded-xl border border-border bg-input p-2 text-sm text-input-ink"
-              readOnly
-              value={url}
-              onFocus={(e) => e.target.select()}
-            />
-            <Copy value={url} />
-            <a
-              className="text-sm font-semibold text-brand underline"
-              href={path}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("follow.open")} ↗
-            </a>
-          </div>
+          {links.map(({ label, href }) => {
+            const url = new URL(href, origin).href
+            return (
+              <div key={href} className="grid min-w-0 gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-brand">
+                  <h5>{label}</h5>
+                  <a className="underline" href={href} target="_blank" rel="noreferrer">
+                    {t("follow.open")} <span className="sr-only">{label}</span>↗
+                  </a>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    aria-label={t("follow.link", { view: label })}
+                    className="min-w-0 flex-1 rounded-xl border border-border bg-input p-2 text-sm text-input-ink"
+                    readOnly
+                    value={url}
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <Copy value={url} label={label} />
+                </div>
+              </div>
+            )
+          })}
           <div className="grid gap-2 rounded-2xl bg-surface-soft p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h5 className="font-semibold text-brand">{t("follow.passwords")}</h5>
