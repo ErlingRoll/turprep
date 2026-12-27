@@ -3,7 +3,10 @@ export const nbFollow = {
   overview: "Reiseoversikt",
   feed: "Album",
   itinerary: "Dag for dag",
+  todayStay: "Planlagt overnatting i dag",
+  todayActivity: "Første aktivitet på kartet i dag",
   route: "Omtrentlig rute mellom aktivitetene",
+  stayPins: "De andre markørene viser innsjekkingsdager",
   stayRoute: "Overnattingssteder · Tallene viser innsjekkingsdag",
   stop: "Omtrentlig plassering",
   description:
@@ -99,7 +102,10 @@ export const enFollow: typeof nbFollow = {
   overview: "Trip overview",
   feed: "Album",
   itinerary: "Day by day",
+  todayStay: "Planned stay today",
+  todayActivity: "First mapped activity today",
   route: "Approximate route between activities",
+  stayPins: "Other markers show check-in days",
   stayRoute: "Overnight stays · Numbers show check-in days",
   stop: "Approximate location",
   description:

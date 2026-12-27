@@ -132,6 +132,11 @@ exact saved pins. A multi-night stay appears once. **Skjul dag og album** on
 the check-in day hides that stay. If no published stay has coordinates, the
 map connects approximate activity locations instead (rounded to two decimal
 places). Arrows indicate visit order. Backup suggestions and meals are excluded.
+**I dag** highlights the published day matching the follower’s local calendar date.
+The map marks that day’s planned check-in or, if none is mapped, the first
+published activity with coordinates. The activity marker does not change the
+overnight route. Without a location for that day, only the list is highlighted.
+This uses the itinerary and does not track the travelers’ devices.
 Other planner details stay private.
 Import a Fotofix preview or full-quality ZIP for that date and choose
 **Publiser album** separately. Archives can contain up to 200 photos and videos,
