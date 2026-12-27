@@ -7,10 +7,12 @@ export function PhotoSlide({
   item,
   url,
   failed,
+  onRetry,
 }: {
   item: FollowMedia
   url: string
   failed: boolean
+  onRetry: () => void
 }) {
   const { t } = useTranslation()
   const viewer = useContext(PhotoViewerContext)!
@@ -55,7 +57,16 @@ export function PhotoSlide({
       }}
     >
       {failed ? (
-        <p role="alert">{t("follow.mediaError")}</p>
+        <div className="text-center">
+          <p role="alert">{t("follow.mediaError")}</p>
+          <button
+            type="button"
+            className="mt-2 rounded-xl border px-3 py-2 font-semibold"
+            onClick={onRetry}
+          >
+            {t("follow.retryMedia")}
+          </button>
+        </div>
       ) : !url ? (
         <p role="status">{t("common.loading")}</p>
       ) : (

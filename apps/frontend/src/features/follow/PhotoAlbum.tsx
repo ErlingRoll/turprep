@@ -14,6 +14,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
   const frame = useRef<HTMLDivElement>(null)
   const [requested, setRequested] = useState(false)
   const [url, setUrl] = useState("")
+  const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const viewer = useContext(PhotoViewerContext)!
   const selected = viewer.activeId === item.id
@@ -38,28 +39,49 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
     return () => observer.disconnect()
   }, [load])
 
+  function restart() {
+    setRequested(true)
+    setFailed(false)
+    setAttempt(0)
+  }
+
+  function retryDecode() {
+    setUrl("")
+    if (attempt < 2) setAttempt(attempt + 1)
+    else setFailed(true)
+  }
+
   useEffect(() => {
-    if (!load) return
+    if (!load || failed) return
     const controller = new AbortController()
     let src = ""
-    client
-      .media(item.id, controller.signal)
-      .then((blob) => {
+    async function download() {
+      try {
+        const blob = await client.media(item.id, controller.signal)
         if (controller.signal.aborted) return
         src = URL.createObjectURL(blob)
         setRequested(true)
         setUrl(src)
-      })
-      .catch((reason) => {
+      } catch (reason) {
         if (controller.signal.aborted) return
-        if (reason instanceof FollowError && reason.status === 403) onDenied()
-        else setFailed(true)
-      })
+        const status = reason instanceof FollowError ? reason.status : undefined
+        const temporary = !status || status === 408 || status === 429 || status >= 500
+        if (temporary && attempt < 2) {
+          setAttempt(attempt + 1)
+          return
+        }
+        setFailed(true)
+        if (status === 403) onDenied()
+      }
+    }
+    const timer = attempt ? window.setTimeout(download, attempt === 1 ? 750 : 2250) : undefined
+    if (!attempt) void download()
     return () => {
+      window.clearTimeout(timer)
       controller.abort()
       if (src) URL.revokeObjectURL(src)
     }
-  }, [load, item.id, client, onDenied])
+  }, [load, item.id, client, onDenied, attempt, failed])
 
   return (
     <div
@@ -69,11 +91,24 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
       {/* The feed owns the protected URL and its lifetime, even in fullscreen. */}
       {selected &&
         viewer.stage &&
-        createPortal(<PhotoSlide item={item} url={url} failed={failed} />, viewer.stage)}
+        createPortal(
+          <PhotoSlide item={item} url={url} failed={failed} onRetry={restart} />,
+          viewer.stage,
+        )}
       {failed ? (
-        <p role="alert" id={photoButtonId(item.id)} tabIndex={-1} className="text-error">
-          {t("follow.mediaError")}
-        </p>
+        <div className="text-center">
+          <p role="alert" className="text-error">
+            {t("follow.mediaError")}
+          </p>
+          <button
+            type="button"
+            id={photoButtonId(item.id)}
+            className="mt-2 rounded-xl border border-border px-3 py-2 font-semibold text-brand"
+            onClick={restart}
+          >
+            {t("follow.retryMedia")}
+          </button>
+        </div>
       ) : item.kind === "photo" ? (
         <button
           id={photoButtonId(item.id)}
@@ -87,7 +122,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
             <img
               src={url}
               alt={item.title || item.caption}
-              onError={() => setFailed(true)}
+              onError={retryDecode}
               className="absolute inset-0 size-full object-contain"
             />
           ) : (
@@ -102,7 +137,7 @@ function MediaFrame({ item, client, onDenied, lazy }: MediaProps) {
           src={url}
           playsInline
           controls
-          onError={() => setFailed(true)}
+          onError={retryDecode}
         />
       )}
     </div>

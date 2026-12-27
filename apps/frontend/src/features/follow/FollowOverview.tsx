@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { DayActivities } from "./DayActivities"
 import { useTranslation } from "react-i18next"
 import type { FollowTrip } from "@turprep/models"
 import { getDateLocale } from "../../i18n"
@@ -10,6 +12,7 @@ type OverviewProps = {
 
 export function FollowOverview({ days, onSelect }: OverviewProps) {
   const { t, i18n } = useTranslation()
+  const [expanded, setExpanded] = useState<string>()
   if (!days.length) return <p className="text-muted">{t("follow.empty")}</p>
 
   const locale = getDateLocale(i18n.language)
@@ -53,7 +56,11 @@ export function FollowOverview({ days, onSelect }: OverviewProps) {
             <li className="group relative" key={day.date}>
               <button
                 type="button"
-                onClick={() => onSelect(day.date)}
+                aria-expanded={day.media.length ? undefined : expanded === day.date}
+                onClick={() => {
+                  if (day.media.length) onSelect(day.date)
+                  else setExpanded(expanded === day.date ? undefined : day.date)
+                }}
                 className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-surface-muted"
               >
                 <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-brand-surface text-sm font-bold text-on-brand before:absolute before:bottom-full before:h-6 before:w-px before:bg-border-soft group-first:before:hidden after:absolute after:top-full after:h-6 after:w-px after:bg-border-soft group-last:after:hidden group-last:bg-accent group-last:text-on-accent">
@@ -78,7 +85,13 @@ export function FollowOverview({ days, onSelect }: OverviewProps) {
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"
-                  className="size-5 text-muted"
+                  className={
+                    day.media.length
+                      ? "size-5 text-muted"
+                      : expanded === day.date
+                        ? "size-5 -rotate-90 text-muted"
+                        : "size-5 rotate-90 text-muted"
+                  }
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
@@ -86,6 +99,15 @@ export function FollowOverview({ days, onSelect }: OverviewProps) {
                   <path d="m9 6 6 6-6 6" />
                 </svg>
               </button>
+              {!day.media.length && expanded === day.date && (
+                <div className="pb-4 pl-12 text-sm">
+                  {day.activities.length ? (
+                    <DayActivities day={day} />
+                  ) : (
+                    <p className="text-muted">{t("tripDetails.noPlans")}</p>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ol>

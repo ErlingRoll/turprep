@@ -1,3 +1,4 @@
+import { mediaQueue } from "./media-queue"
 import {
   FollowSettingsSchema,
   albumPartBytes,
@@ -109,6 +110,7 @@ export function manageFollow(tripId: string, token: string) {
 }
 
 export function followClient(tripId: string, credential: string | { token: string }) {
+  const enqueue = mediaQueue()
   async function request(path: string, body?: PhotoCommentInput, signal?: AbortSignal) {
     const response = await fetch(base + "/api/follow/" + encodeURIComponent(tripId) + path, {
       method: body ? "POST" : "GET",
@@ -130,7 +132,7 @@ export function followClient(tripId: string, credential: string | { token: strin
     feed: async (signal?: AbortSignal) =>
       FollowResponseSchema.parse(await (await request("", undefined, signal)).json()),
     media: async (id: string, signal: AbortSignal) =>
-      (await request("/media/" + id, undefined, signal)).blob(),
+      enqueue(signal, async (active) => (await request("/media/" + id, undefined, active)).blob()),
     comment: async (id: string, body: PhotoCommentInput) =>
       PhotoCommentSchema.parse(await (await request("/media/" + id + "/comments", body)).json()),
   }

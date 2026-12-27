@@ -1,8 +1,8 @@
-import { useLayoutEffect, useState } from "react"
+import { useLayoutEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { FollowTrip } from "@turprep/models"
 import { formatDate } from "../../lib/date-format"
-import { getDateLocale } from "../../i18n"
+import { DayActivities } from "./DayActivities"
 import { DayChevron } from "../trips/MobileDayPager"
 import { PhotoAlbum } from "./PhotoAlbum"
 import { PhotoViewer } from "./PhotoViewer"
@@ -14,17 +14,15 @@ type FollowerFeedProps = Omit<PhotoProps, "item"> & {
   lazy: boolean
 }
 
-export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
-  const { t, i18n } = useTranslation()
-  const timeFormat = new Intl.DateTimeFormat(getDateLocale(i18n.language), {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  })
-  const clock = (value: string) => timeFormat.format(new Date("2000-01-01T" + value + ":00Z"))
-
-  const [oldest, setOldest] = useState(false)
-  if (!days.length) return <p className="text-muted">{t("follow.empty")}</p>
+export function FollowerFeed({ days: itinerary, ...albumProps }: FollowerFeedProps) {
+  const { t } = useTranslation()
+  const [oldest, setOldest] = useState(true)
+  const days = useMemo(
+    () =>
+      itinerary.filter((day) => day.media.length > 0).sort((a, b) => a.date.localeCompare(b.date)),
+    [itinerary],
+  )
+  if (!days.length) return <p className="text-muted">{t("follow.emptyAlbum")}</p>
   const feedDays = oldest ? days : [...days].reverse()
   return (
     <>
@@ -53,30 +51,8 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
                     {day.title}
                   </h2>
                 )}
-                <ul className="mt-3 grid gap-2">
-                  {day.activities.map((a, i) => (
-                    <li key={i} className="flex flex-wrap gap-x-4 gap-y-1">
-                      <span className="min-w-24 text-sm font-medium tabular-nums text-muted">
-                        {a.allDay
-                          ? t("follow.allDay")
-                          : [a.startTime, a.endTime]
-                              .filter((v): v is string => !!v)
-                              .map(clock)
-                              .join(" – ")}
-                      </span>
-                      <span className="font-semibold [overflow-wrap:anywhere]">
-                        {a.title || t("tripDetails.untitledItem")}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {day.media.length > 0 && (
-                  <PhotoAlbum
-                    {...albumProps}
-                    media={day.media}
-                    title={day.albumTitle ?? "Fotofix"}
-                  />
-                )}
+                <DayActivities day={day} />
+                <PhotoAlbum {...albumProps} media={day.media} title={day.albumTitle ?? "Fotofix"} />
               </article>
             </div>
           ))}
@@ -88,7 +64,7 @@ export function FollowerFeed({ days, ...albumProps }: FollowerFeedProps) {
 
 function FollowerDayNav({ days, oldest }: { days: FollowTrip["days"]; oldest: boolean }) {
   const { t } = useTranslation()
-  const [date, setDate] = useState(days.at(-1)?.date)
+  const [date, setDate] = useState(oldest ? days[0]?.date : days.at(-1)?.date)
   const index = days.findIndex((day) => day.date === date)
 
   useLayoutEffect(() => {
