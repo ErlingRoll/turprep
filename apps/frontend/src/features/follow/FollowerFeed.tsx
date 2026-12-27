@@ -51,7 +51,7 @@ export function FollowerFeed({ days: itinerary, ...albumProps }: FollowerFeedPro
                     {day.title}
                   </h2>
                 )}
-                <DayActivities day={day} />
+                <DayActivities day={day} hideUnnamed />
                 <PhotoAlbum {...albumProps} media={day.media} title={day.albumTitle ?? "Fotofix"} />
               </article>
             </div>
