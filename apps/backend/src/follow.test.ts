@@ -490,3 +490,75 @@ test("multipart uploads are owner-only, ordered, idempotent and commit just one 
   await put(albumPartBytes, last).expect(200, { state: "complete", received: zip.length })
   assert.equal(writes, 1)
 })
+
+test("only the owner may compare and conditionally change text on an existing item", async () => {
+  const path = settings + "/captions"
+  const before = {
+    id: photoId,
+    date: "2027-01-01",
+    position: 3,
+    fotofiksId: "a".repeat(32),
+    title: "Old",
+    caption: "Text",
+  }
+  const after = { title: "Ny · Øy", caption: "" }
+  let writes = 0
+  const client = api({
+    captions: async (token, id) => {
+      assert.deepEqual([token, id], ["owner", tripId])
+      return [before]
+    },
+    updateCaption: async (token, id, change) => {
+      assert.deepEqual([token, id, change], ["owner", tripId, { before, after }])
+      return ++writes === 1
+    },
+    album: async () => {
+      throw new Error("must not replace album")
+    },
+  })
+  await client.get(path).expect(401)
+  await client.get(path).auth("member", { type: "bearer" }).expect(403)
+  await client.patch(path).auth("member", { type: "bearer" }).send({ before, after }).expect(403)
+  await client
+    .get(path)
+    .auth("owner", { type: "bearer" })
+    .expect("Cache-Control", "no-store")
+    .expect(200, [before])
+  for (const invalid of [
+    { before, after: { ...after, position: 5 } },
+    { before, after: { ...after, caption: null } },
+    { before: { ...before, fotofiksId: null }, after },
+    { before, after: { ...after, title: "x".repeat(513) } },
+  ])
+    await client.patch(path).auth("owner", { type: "bearer" }).send(invalid).expect(400)
+  for (const status of [204, 409])
+    await client
+      .patch(path)
+      .auth("owner", { type: "bearer" })
+      .send({ before, after })
+      .expect(status)
+  assert.equal(writes, 2)
+})
+
+test("caption matching ignores ordering, skips missing and ambiguous IDs and detects clears", async () => {
+  const { CaptionTransferSchema, compareCaptions } = await import("@turprep/models")
+  const items = Array.from({ length: 117 }, (_, i) => ({
+    fotofiksId: i.toString(16).padStart(32, "0"),
+    title: "Test",
+    caption: "",
+  }))
+  const transfer = CaptionTransferSchema.parse({ type: "fotofiks:captions-v1", items })
+  assert.equal(
+    CaptionTransferSchema.safeParse({ ...transfer, items: [...items, items[0]] }).success,
+    false,
+  )
+  const current = items
+    .slice(1)
+    .map((item, i) => ({ ...item, id: randomUUID(), date: "2027-01-01", position: i + 1 }))
+  current[2].caption = "Clear this"
+  const duplicate = { ...current[0], date: "2027-01-02", title: "Ambiguous", id: randomUUID() }
+  assert.deepEqual(compareCaptions(transfer, [duplicate, ...current].reverse()), {
+    skipped: 2,
+    changes: [{ before: current[2], after: { title: "Test", caption: "" } }],
+  })
+})

@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto"
 import { z } from "zod"
 import {
   FollowSettingsSchema,
+  StoredCaptionSchema,
+  type CaptionChange,
+  type StoredCaption,
   type FollowVisibility,
   type PhotoCommentInput,
 } from "@turprep/models"
@@ -79,6 +82,41 @@ export function createFollowRepository() {
             .single()
         : await table.upsert({ trip_id: tripId, trip_date: date, ...flags })
       if (error) throw error
+    },
+    async captions(token: string, tripId: string) {
+      const db = createUserSupabaseClient(token)
+      const rows: StoredCaption[] = []
+      for (;;) {
+        const { data, error } = await db
+          .from("trip_follow_media")
+          .select("id,date:trip_date,position,fotofiksId:fotofiks_id,title,caption")
+          .eq("trip_id", tripId)
+          .not("fotofiks_id", "is", null)
+          .order("trip_date")
+          .order("position")
+          .range(rows.length, rows.length + 199)
+        if (error) throw error
+        rows.push(...StoredCaptionSchema.array().parse(data))
+        if (data.length < 200) return rows
+      }
+    },
+    async updateCaption(token: string, tripId: string, { before, after }: CaptionChange) {
+      const db = createUserSupabaseClient(token)
+      // Require the same source ID, row, day, position and text the owner reviewed.
+      const { data, error } = await db
+        .from("trip_follow_media")
+        .update({ title: after.title, caption: after.caption })
+        .eq("trip_id", tripId)
+        .eq("id", before.id)
+        .eq("fotofiks_id", before.fotofiksId)
+        .eq("trip_date", before.date)
+        .eq("position", before.position)
+        .eq("title", before.title)
+        .eq("caption", before.caption)
+        .select("id")
+        .maybeSingle()
+      if (error) throw error
+      return data?.id === before.id
     },
     async album(token: string, tripId: string, date: string, album: Album | null) {
       const db = createUserSupabaseClient(token)

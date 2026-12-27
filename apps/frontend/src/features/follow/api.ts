@@ -1,6 +1,8 @@
 import { mediaQueue } from "./media-queue"
 import {
   FollowSettingsSchema,
+  StoredCaptionSchema,
+  type CaptionChange,
   albumPartBytes,
   AlbumUploadSchema,
   type AlbumUpload,
@@ -138,3 +140,34 @@ export function followClient(tripId: string, credential: string | { token: strin
   }
 }
 export type FollowClient = ReturnType<typeof followClient>
+
+export async function tripCaptions(tripId: string, token: string, signal: AbortSignal) {
+  const response = await fetch(
+    base + "/api/trips/" + encodeURIComponent(tripId) + "/follow/captions",
+    {
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+      signal,
+    },
+  )
+  if (!response.ok) throw new FollowError(response.status)
+  return StoredCaptionSchema.array().parse(await response.json())
+}
+
+export async function saveCaption(
+  tripId: string,
+  token: string,
+  change: CaptionChange,
+  signal: AbortSignal,
+) {
+  const response = await fetch(
+    base + "/api/trips/" + encodeURIComponent(tripId) + "/follow/captions",
+    {
+      method: "PATCH",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+      body: JSON.stringify(change),
+    },
+  )
+  if (response.status !== 204) throw new FollowError(response.status)
+}

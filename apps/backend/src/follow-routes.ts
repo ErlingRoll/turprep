@@ -3,6 +3,8 @@ import express, { type Express, type RequestHandler } from "express"
 import { z } from "zod"
 import {
   CreateFollowPasswordSchema,
+  CaptionChangeSchema,
+  StoredCaptionSchema,
   DateOnlySchema,
   FollowPasswordSchema,
   FollowResponseSchema,
@@ -85,6 +87,16 @@ export function registerFollowRoutes(
     },
     settings,
   )
+  owner.get("/captions", authorize, async (req, res) => {
+    const rows = await repository.captions(res.locals.token, req.params.tripId)
+    res.json(StoredCaptionSchema.array().parse(rows))
+  })
+  owner.patch("/captions", authorize, async (req, res) => {
+    const input = CaptionChangeSchema.safeParse(req.body)
+    if (!input.success) return void res.sendStatus(400)
+    const saved = await repository.updateCaption(res.locals.token, req.params.tripId, input.data)
+    res.sendStatus(saved ? 204 : 409)
+  })
   registerDayUploads(owner, authorize, repository)
   const albumPath = "/days/:date/album"
   owner.put(

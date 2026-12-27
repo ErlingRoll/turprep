@@ -215,3 +215,9 @@ Under **Dager og album**, choose the dated ZIPs from one Fotofiks export togethe
 The multi-day picker sends dated ZIPs larger than 8 MiB in order as 8 MiB parts. The ordinary single-file picker retains its original 128 MiB request limit. The 200-item and 50 MiB per media file limits still apply. No image is resized during transfer.
 
 Route an upload's requests to the same API process, with private writable temporary space for each active day. Deploy the API first. The settings response advertises multipart support. Each part requires owner authorization. Transient errors retry automatically, and a retry in the same review resumes with the unfinished part. Sessions expire after 30 minutes of inactivity. A server restart requires restarting an unfinished day. Temporary ZIPs are removed after processing or timeout. Use ephemeral storage for cleanup on abrupt process exit. The API validates a complete day on disk and uploads one media file at a time before the existing atomic day replacement. As before, publication is a separate action.
+
+### Update captions from Fotofiks
+
+Open **Sync Turprep captions** from the Album panel in local Fotofiks. Sign in to Turprep as the trip owner, select the trip and review the proposed changes. **Save selected** updates titles and captions in place, including any selected clears. Published albums stay published. Refresh after a conflict and select the remaining changes again.
+
+The signed-in `/fotofiks` page accepts a one-time text snapshot from its loopback opener. It matches only unique Fotofiks IDs across the chosen trip, skipping legacy or ambiguous entries. The owner-only GET and PATCH routes at `/api/trips/:tripId/follow/captions` use the existing media permissions. Each write checks the reviewed row, source ID, date, position and previous text. Deploy the backend before the frontend. No additional migration is needed.

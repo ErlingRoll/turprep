@@ -29,6 +29,7 @@ const TripAccess = lazy(() =>
     default: module.TripAccessRequestScreen,
   })),
 )
+const CaptionSync = lazy(() => import("./features/follow/CaptionSync"))
 const FollowPage = lazy(() => import("./features/follow/FollowPage"))
 
 export default function App() {
@@ -137,6 +138,10 @@ function Planner() {
         <Route
           element={<TripAccess accessToken={session.access_token} />}
           path="/trips/:tripId/request-access"
+        />
+        <Route
+          path="/fotofiks"
+          element={<CaptionSync key={session.user.id} token={session.access_token} />}
         />
         <Route element={<TripDashboard session={session} />} path="/" />
         <Route element={<TripDashboard session={session} />} path="/trips/:tripId" />
