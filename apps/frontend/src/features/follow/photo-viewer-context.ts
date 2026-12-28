@@ -2,6 +2,8 @@ import { createContext } from "react"
 
 type PhotoViewerState = {
   open: (id: string) => void
+  controlsVisible: boolean
+  toggleControls: () => void
   close: () => void
   move: (offset: number) => void
   activeId?: string

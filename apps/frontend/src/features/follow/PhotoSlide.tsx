@@ -16,6 +16,7 @@ export function PhotoSlide({
 }) {
   const { t } = useTranslation()
   const viewer = useContext(PhotoViewerContext)!
+  const photo = useRef<HTMLButtonElement>(null)
   const surface = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -33,11 +34,17 @@ export function PhotoSlide({
       if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         event.preventDefault()
         viewer.move(dx < 0 ? 1 : -1)
-      } else if (event.target === element && Math.hypot(dx, dy) < 10) {
+      } else if (Math.hypot(dx, dy) < 10) {
         // A browser may suppress the click after a swipe. Handle the tap here
         // and prevent it from also clicking through to the feed.
-        event.preventDefault()
-        viewer.close()
+        if (event.target === element) {
+          event.preventDefault()
+          viewer.close()
+        } else if (event.target instanceof Node && photo.current?.contains(event.target)) {
+          event.preventDefault()
+          photo.current.focus({ preventScroll: true })
+          viewer.toggleControls()
+        }
       }
     }
     element.addEventListener("touchstart", begin, { passive: true })
@@ -51,7 +58,7 @@ export function PhotoSlide({
   return (
     <div
       ref={surface}
-      className="grid size-full touch-pan-y touch-pinch-zoom place-items-center select-none"
+      className="absolute inset-0 grid touch-pan-y touch-pinch-zoom place-items-center select-none [container-type:size]"
       onClick={(event) => {
         if (event.target === event.currentTarget) viewer.close()
       }}
@@ -70,16 +77,24 @@ export function PhotoSlide({
       ) : !url ? (
         <p role="status">{t("common.loading")}</p>
       ) : (
-        <img
-          draggable={false}
-          alt={item.title || item.caption}
-          src={url}
-          className="max-h-dvh max-w-full object-contain"
-          onLoad={({ currentTarget: image }) => {
-            // Fit the actual image box to the viewport so the margins stay clickable.
-            image.style.width = 100 * (image.naturalWidth / image.naturalHeight) + "dvh"
-          }}
-        />
+        <button
+          type="button"
+          ref={photo}
+          aria-label={t(viewer.controlsVisible ? "follow.hideControls" : "follow.showControls")}
+          onClick={viewer.toggleControls}
+          className="min-w-0 max-w-full focus-visible:outline-2 focus-visible:-outline-offset-2"
+        >
+          <img
+            draggable={false}
+            alt={item.title || item.caption}
+            src={url}
+            className="max-h-[100cqh]! min-h-0! max-w-full object-contain"
+            onLoad={({ currentTarget: image }) => {
+              // Fit the button to the image, excluding the caption and clickable margins.
+              image.style.width = 100 * (image.naturalWidth / image.naturalHeight) + "cqh"
+            }}
+          />
+        </button>
       )}
     </div>
   )
