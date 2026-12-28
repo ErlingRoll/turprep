@@ -52,7 +52,8 @@ function FollowView({ tripId }: { tripId: string }) {
     setPassword("")
     void open(pass.data, remember)
   }
-  if (view && params.get("view") === "book") {
+  const requested = params.get("view")
+  if (view && (requested === "book" || (!requested && view.feed.bookFirst))) {
     return (
       <BookReader
         tripId={tripId}

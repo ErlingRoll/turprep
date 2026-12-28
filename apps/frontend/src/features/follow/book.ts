@@ -1,4 +1,4 @@
-import { publishedBook, type Book } from "@turprep/models"
+import { BookPreferenceSchema, publishedBook, type Book } from "@turprep/models"
 
 const base = import.meta.env.VITE_API_BASE_URL ?? ""
 
@@ -9,6 +9,26 @@ export async function canSaveBook(tripId: string, token: string, signal: AbortSi
     cache: "no-store",
   })
   return response.status === 204
+}
+
+export async function bookPreference(
+  tripId: string,
+  token: string,
+  signal?: AbortSignal,
+  bookFirst?: boolean,
+) {
+  const response = await fetch(
+    base + "/api/trips/" + encodeURIComponent(tripId) + "/follow/book?preference=1",
+    {
+      method: bookFirst === undefined ? "GET" : "PATCH",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: bookFirst === undefined ? undefined : JSON.stringify({ bookFirst }),
+      signal,
+      cache: "no-store",
+    },
+  )
+  if (response.status !== 200) throw new Error("Book preference unavailable")
+  return BookPreferenceSchema.nullable().parse(await response.json())?.bookFirst
 }
 
 export async function saveBook(tripId: string, token: string, layout: Book | null) {

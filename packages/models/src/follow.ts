@@ -53,7 +53,10 @@ const FollowLocationSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
 })
+export const BookPreferenceSchema = z.strictObject({ bookFirst: z.boolean() })
+
 export const FollowTripSchema = z.object({
+  bookFirst: z.boolean().optional(),
   name: z.string(),
   days: z.array(
     z.object({

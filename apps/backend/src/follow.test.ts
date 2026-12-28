@@ -162,10 +162,10 @@ test("remembered access is checked on the requested trip for feeds, media and co
     read: async (id, credential, photo, comment) => {
       if (id !== tripId || revoked) return null
       if (typeof credential === "string") {
-        return credential === password ? { name: "Tur", days: [], followToken: token } : null
+        return credential === password ? { name: "Tur", days: [], bookFirst: true, followToken: token } : null
       }
       if (credential.token !== token) return null
-      if (!photo) return { name: "Tur", days: [], followToken: token }
+      if (!photo) return { name: "Tur", days: [], bookFirst: true, followToken: token }
       assert.equal(photo, photoId)
       return comment
         ? { ...comment, id: randomUUID(), createdAt: new Date().toISOString() }
@@ -175,6 +175,7 @@ test("remembered access is checked on the requested trip for feeds, media and co
   })
   const first = await client.get(guest).set(header, password).expect(200)
   assert.equal(first.body.followToken, token)
+  assert.equal(first.body.bookFirst, true)
   await client.get(guest).set(header, "wrong").expect(403)
   await client.get(other).set(tokenHeader, token).expect(403)
   await client.get(guest).set(tokenHeader, randomUUID()).expect(403)
@@ -183,7 +184,7 @@ test("remembered access is checked on the requested trip for feeds, media and co
     .set(tokenHeader, token)
     .expect("Vary", /X-Trip-Token/)
     .expect("Vary", /X-Trip-Password/)
-    .expect(200, { name: "Tur", days: [] })
+    .expect(200, { name: "Tur", days: [], bookFirst: true })
   const getMedia = () => client.get(media).set(tokenHeader, token)
   const post = () =>
     client

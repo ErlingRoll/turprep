@@ -39,6 +39,7 @@ test("only owners can write complete Fotofiks spreads and remove layouts", async
       },
       bookRepository: {
         available: async () => true,
+        preference: async () => null,
         async saveBook(id, target, value) {
           assert.equal(id, "owner")
           assert.equal(target, trip)
@@ -86,6 +87,7 @@ test("only validated follower sessions receive published layouts, without commen
     createApp({
       bookRepository: {
         available: async () => true,
+        preference: async () => null,
         async loadBook(target, credential) {
           return target === trip && credential === token ? visible : null
         },
@@ -119,4 +121,52 @@ test("a gallery or mixed book cannot drop, repeat or nest pages", () => {
     sourceBook.safeParse({ ...book, items: [first, { ...next, span: 1 }] }).success,
     false,
   )
+})
+
+test("only the trip owner can change the default and no layout is rewritten", async () => {
+  let first = false
+  const client = request(
+    createApp({
+      authService: { authenticate: async (id) => ({ id, name: null, email: null }) },
+      followRepository: {
+        ...createFollowRepository(),
+        owner: async (id, target) => id === "owner" && target === trip,
+      },
+      bookRepository: {
+        available: async () => true,
+        async preference(id, target, value) {
+          assert.equal(id, "owner")
+          assert.equal(target, trip)
+          if (value !== undefined) first = value
+          return { bookFirst: first }
+        },
+        async saveBook() {
+          return assert.fail()
+        },
+        async loadBook() {
+          return null
+        },
+      },
+    }),
+  )
+  await client
+    .get(owner + "?preference=1")
+    .auth("owner", { type: "bearer" })
+    .expect(200, { bookFirst: false })
+  await client.patch(owner).send({ bookFirst: true }).expect(401)
+  await client.patch(owner).auth("member", { type: "bearer" }).send({ bookFirst: true }).expect(403)
+  for (const invalid of [{ bookFirst: "yes" }, { bookFirst: true, layout: {} }, {}])
+    await client.patch(owner).auth("owner", { type: "bearer" }).send(invalid).expect(400)
+  assert.equal(first, false)
+  for (const bookFirst of [true, false]) {
+    await client
+      .patch(owner)
+      .auth("owner", { type: "bearer" })
+      .send({ bookFirst })
+      .expect(200, { bookFirst })
+    await client
+      .get(owner + "?preference=1")
+      .auth("owner", { type: "bearer" })
+      .expect(200, { bookFirst })
+  }
 })

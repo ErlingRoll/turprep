@@ -30,8 +30,9 @@ export const nbFollow = {
   stayPins: "De andre markørene viser innsjekkingsdager",
   stayRoute: "Overnattingssteder · Tallene viser innsjekkingsdag",
   stop: "Omtrentlig plassering",
+  defaultLink: "Vanlig følgelenke",
   description:
-    "Velg hvilken visning følgerne åpner først. Begge lenkene bruker samme passord og gir tilgang til begge visningene. Følgere kan se publiserte dager og kommentere bilder uten å logge inn, men kan ikke redigere reisen.",
+    "Den vanlige lenken åpner reiseoversikten med mindre du velger Fotobok som startvisning. Direktelenkene åpner alltid valgt visning. Alle bruker samme passord.",
   copy: "Kopier",
   copied: "Kopiert",
   link: "Følgelenke til {{view}}",
@@ -150,8 +151,9 @@ export const enFollow: typeof nbFollow = {
   stayPins: "Other markers show check-in days",
   stayRoute: "Overnight stays · Numbers show check-in days",
   stop: "Approximate location",
+  defaultLink: "Standard follower link",
   description:
-    "Choose which view opens first. Both links accept the same passwords and let followers switch views. Followers can view published days and comment on photos without signing in. They cannot edit the trip.",
+    "The standard link opens the trip overview unless you choose Photo book as the starting view. Direct links always open the selected view. All links use the same passwords.",
   copy: "Copy",
   copied: "Copied",
   link: "Follower link for {{view}}",

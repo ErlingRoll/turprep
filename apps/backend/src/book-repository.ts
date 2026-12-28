@@ -43,6 +43,14 @@ async function loadBook(tripId: string, token: string) {
   if (error) throw error
   return data
 }
+async function preference(token: string, tripId: string, bookFirst?: boolean) {
+  const table = createUserSupabaseClient(token).from("trip_fotofiks_books")
+  const query = bookFirst === undefined ? table : table.update({ open_first: bookFirst })
+  const { data, error } = await query.select("open_first").eq("trip_id", tripId).maybeSingle()
+  if (error) throw error
+  return data ? { bookFirst: data.open_first as boolean } : null
+}
+
 async function available(token: string, tripId: string) {
   const { error } = await createUserSupabaseClient(token)
     .from("trip_fotofiks_books")
@@ -51,4 +59,4 @@ async function available(token: string, tripId: string) {
     .limit(1)
   return !error
 }
-export const books = { saveBook, loadBook, available }
+export const books = { saveBook, loadBook, available, preference }

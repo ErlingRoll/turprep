@@ -240,3 +240,10 @@ Followers can choose **Fotobok** or open `/follow/<trip-id>?view=book` to read
 without discussion controls. When no complete layout is available, the reader
 shows a chronological gallery of the published media. The regular Album view
 retains its comments, day controls and publication settings.
+
+Apply `20260808020000_fotofiks_open_first.sql` after the photo book migration.
+In **Fotobok**, turn on **Åpne Fotobok først for følgere** to open a complete,
+published book from the standard follower link for that trip. Other trips and
+trips with incomplete books open the overview. Direct links with `?view=album`,
+`?view=overview` or `?view=book` take precedence. Removing the layout clears
+the preference.

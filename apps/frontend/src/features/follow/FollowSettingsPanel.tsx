@@ -66,7 +66,8 @@ export function FollowSettingsPanel({
     import.meta.env.VITE_APP_URL?.trim() ||
     (hostedFromLocal ? "https://" + PRODUCT_DOMAIN : window.location.origin)
   const links = [
-    { label: t("follow.overview"), href: path },
+    { label: t("follow.defaultLink"), href: path },
+    { label: t("follow.overview"), href: path + "?view=overview" },
     { label: t("follow.feed"), href: path + "?view=album" },
   ]
   const day = settings?.days.find((x) => x.date === date)

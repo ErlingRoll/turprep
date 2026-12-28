@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { tripCaptions } from "./api"
-import { canSaveBook, saveBook, sendPreview } from "./book"
+import { bookPreference, canSaveBook, saveBook, sendPreview } from "./book"
 import { publishedBook, sourceBook, type Book } from "@turprep/models"
 
 export function BookSettings({ tripId, accessToken }: { tripId: string; accessToken: string }) {
@@ -12,9 +12,17 @@ export function BookSettings({ tripId, accessToken }: { tripId: string; accessTo
   const [busy, setBusy] = useState(false)
 
   const [preview, setPreview] = useState<Book>()
+  const [bookFirst, setBookFirst] = useState<boolean>()
   const [available, setAvailable] = useState<boolean>()
   useEffect(() => {
     const request = new AbortController()
+    void bookPreference(tripId, accessToken, request.signal)
+      .then((value) => {
+        if (!request.signal.aborted) setBookFirst(value)
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setBookFirst(undefined)
+      })
     void canSaveBook(tripId, accessToken, request.signal)
       .catch(() => false)
       .then((ok) => {
@@ -72,6 +80,29 @@ export function BookSettings({ tripId, accessToken }: { tripId: string; accessTo
     }
   }
 
+  async function chooseDefault(first: boolean) {
+    setMessage("")
+    setBusy(true)
+    try {
+      const saved = await bookPreference(tripId, accessToken, undefined, first)
+      if (saved !== first) throw new Error("Preference not saved")
+      setBookFirst(saved)
+      setMessage(
+        first
+          ? en
+            ? "Photo book now opens first."
+            : "Fotobok er nå startvisningen."
+          : en
+            ? "Trip overview now opens first."
+            : "Reiseoversikt er nå startvisningen.",
+      )
+    } catch {
+      setMessage(en ? "Could not save the starting view." : "Kunne ikke lagre startvisningen.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function confirm(layout: Book | null) {
     setBusy(true)
     try {
@@ -84,6 +115,7 @@ export function BookSettings({ tripId, accessToken }: { tripId: string; accessTo
         return
       }
       setPending(undefined)
+      setBookFirst(layout ? (bookFirst ?? false) : undefined)
       setMessage(
         layout
           ? en
@@ -112,6 +144,27 @@ export function BookSettings({ tripId, accessToken }: { tripId: string; accessTo
           ? "Use Save Turprep layout in Fotofiks. Followers see the cover, introduction and original spreads without comments when all included photos are published."
           : "Bruk «Save Turprep layout» i Fotofiks. Følgere ser forsiden, innledningen og de originale oppslagene uten kommentarer når alle bildene i boka er publisert."}
       </p>
+      {bookFirst !== undefined && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-surface-soft p-3">
+          <input
+            type="checkbox"
+            className="mt-1 size-4 shrink-0 accent-brand-surface"
+            checked={bookFirst}
+            disabled={busy}
+            onChange={(event) => void chooseDefault(event.target.checked)}
+          />
+          <span>
+            <strong className="block">
+              {en ? "Open Photo book first for followers" : "Åpne Fotobok først for følgere"}
+            </strong>
+            <span className="text-muted">
+              {en
+                ? "Applies to the standard link when the whole book is published. Followers can still switch to Album."
+                : "Gjelder den vanlige følgelenken når hele boka er publisert. Følgere kan fortsatt bytte til Album."}
+            </span>
+          </span>
+        </label>
+      )}
       {available === false && (
         <p role="status">
           {en
