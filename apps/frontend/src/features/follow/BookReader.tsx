@@ -32,7 +32,10 @@ export function BookReader({ tripId, days, title, ...frame }: ReaderProps) {
   const preview = params.get("preview") === "1"
   const [saved, setSaved] = useState<Book | null>()
   const token = frame.client.token
-  useLayoutEffect(() => window.scrollTo(0, 0), [])
+  useLayoutEffect(() => {
+    // Some browsers return a promise from scrollTo. React expects only a cleanup function.
+    window.scrollTo(0, 0)
+  }, [])
   useEffect(() => {
     if (!preview) return
     const request = new AbortController()
