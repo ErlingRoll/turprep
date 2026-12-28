@@ -30,7 +30,8 @@ export function PhotoViewer({ days, children }: ViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const returnId = useRef<string | undefined>(undefined)
   const photos = days.flatMap((day) => day.media.filter((item) => item.kind === "photo"))
-  const index = photos.findIndex((item) => item.id === selected)
+  const photoNumbers = new Map(photos.map((item, i) => [item.id, i + 1]))
+  const index = selected ? (photoNumbers.get(selected) ?? 0) - 1 : -1
   const current = photos[index]
   const isOpen = !!current
 
@@ -95,6 +96,7 @@ export function PhotoViewer({ days, children }: ViewerProps) {
         },
         close,
         move,
+        photoNumbers,
         activeId: current?.id,
         previousId: photos[index - 1]?.id,
         nextId: current ? photos[index + 1]?.id : undefined,

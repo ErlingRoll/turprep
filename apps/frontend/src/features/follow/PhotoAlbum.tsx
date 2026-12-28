@@ -21,6 +21,7 @@ export function MediaFrame({ item, client, onDenied, lazy, book, cover }: MediaP
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const viewer = useContext(PhotoViewerContext)!
+  const title = item.title.trim() || item.caption.trim()
   const selected = !cover && viewer.activeId === item.id
   const adjacent = viewer.previousId === item.id || viewer.nextId === item.id
   const load =
@@ -121,7 +122,14 @@ export function MediaFrame({ item, client, onDenied, lazy, book, cover }: MediaP
         <button
           id={cover ? undefined : photoButtonId(item.id)}
           type="button"
-          aria-label={t("follow.openPhoto", { title: item.title || item.caption })}
+          aria-label={
+            title
+              ? t("follow.openPhoto", { title })
+              : t("follow.openNumberedPhoto", {
+                  number: viewer.photoNumbers.get(item.id),
+                  total: viewer.photoNumbers.size,
+                })
+          }
           aria-haspopup="dialog"
           className={
             book && url

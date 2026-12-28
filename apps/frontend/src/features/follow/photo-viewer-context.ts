@@ -6,6 +6,7 @@ type PhotoViewerState = {
   toggleControls: () => void
   close: () => void
   move: (offset: number) => void
+  photoNumbers: ReadonlyMap<string, number>
   activeId?: string
   previousId?: string
   nextId?: string
