@@ -133,8 +133,16 @@ export function followClient(tripId: string, credential: string | { token: strin
     token: typeof credential === "string" ? undefined : credential.token,
     feed: async (signal?: AbortSignal) =>
       FollowResponseSchema.parse(await (await request("", undefined, signal)).json()),
-    media: async (id: string, signal: AbortSignal) =>
-      enqueue(signal, async (active) => (await request("/media/" + id, undefined, active)).blob()),
+    media: async (id: string, signal: AbortSignal, preview = false, priority?: () => number) =>
+      enqueue(
+        signal,
+        async (active) => {
+          const path = "/media/" + id + (preview ? "?preview=book" : "")
+          return (await request(path, undefined, active)).blob()
+        },
+        priority,
+        preview ? 35000 : 90000,
+      ),
     comment: async (id: string, body: PhotoCommentInput) =>
       PhotoCommentSchema.parse(await (await request("/media/" + id + "/comments", body)).json()),
   }

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import type { FollowMedia } from "@turprep/models"
@@ -24,25 +24,37 @@ export function MediaFrame({ item, client, onDenied, lazy, book, cover }: MediaP
   const title = item.title.trim() || item.caption.trim()
   const selected = !cover && viewer.activeId === item.id
   const adjacent = viewer.previousId === item.id || viewer.nextId === item.id
+  const preview = !!book && item.kind === "photo"
+  const priority = useRef(0)
+  useLayoutEffect(() => {
+    priority.current = selected ? 3 : adjacent ? 2 : requested ? 1 : 0
+  }, [selected, adjacent, requested])
   const load =
-    !lazy || requested || selected || adjacent || typeof IntersectionObserver === "undefined"
+    !lazy ||
+    !!url ||
+    requested ||
+    selected ||
+    adjacent ||
+    typeof IntersectionObserver === "undefined"
 
-  // Observe the reserved frame, since the password-protected blob is fetched before
-  // an image or video element exists. Keep loaded media when scrolling back up.
+  // Keep completed images, but cancel queued and in-flight requests for skipped
+  // spreads. In load-all mode we still track proximity to prioritize the reader.
   useEffect(() => {
-    if (load) return
+    if (url || typeof IntersectionObserver === "undefined") return
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          observer.disconnect()
-          setRequested(true)
+      (entries) => {
+        const near = entries[entries.length - 1].isIntersecting
+        setRequested(near)
+        if (!near && lazy && !selected && !adjacent) {
+          setAttempt(0)
+          setFailed(false)
         }
       },
       { rootMargin: "800px 0px" },
     )
     observer.observe(frame.current!)
     return () => observer.disconnect()
-  }, [load])
+  }, [url, lazy, selected, adjacent])
 
   function restart() {
     setRequested(true)
@@ -62,10 +74,9 @@ export function MediaFrame({ item, client, onDenied, lazy, book, cover }: MediaP
     let src = ""
     async function download() {
       try {
-        const blob = await client.media(item.id, controller.signal)
+        const blob = await client.media(item.id, controller.signal, preview, () => priority.current)
         if (controller.signal.aborted) return
         src = URL.createObjectURL(blob)
-        setRequested(true)
         setUrl(src)
       } catch (reason) {
         if (controller.signal.aborted) return
@@ -86,7 +97,13 @@ export function MediaFrame({ item, client, onDenied, lazy, book, cover }: MediaP
       controller.abort()
       if (src) URL.revokeObjectURL(src)
     }
-  }, [load, item.id, client, onDenied, attempt, failed])
+  }, [load, item.id, client, onDenied, attempt, failed, preview])
+
+  useEffect(() => {
+    if (!failed) return
+    window.addEventListener("online", restart)
+    return () => window.removeEventListener("online", restart)
+  }, [failed])
 
   return (
     <div
@@ -101,18 +118,25 @@ export function MediaFrame({ item, client, onDenied, lazy, book, cover }: MediaP
       {selected &&
         viewer.stage &&
         createPortal(
-          <PhotoSlide item={item} url={url} failed={failed} onRetry={restart} />,
+          <PhotoSlide
+            item={item}
+            url={url}
+            failed={failed}
+            onRetry={restart}
+            original={preview ? client : undefined}
+            onDenied={onDenied}
+          />,
           viewer.stage,
         )}
       {failed ? (
-        <div className="text-center">
-          <p role="alert" className="text-error">
+        <div className={book ? "text-center text-[var(--ink,inherit)]" : "text-center text-brand"}>
+          <p role="alert" className={book ? undefined : "text-error"}>
             {t("follow.mediaError")}
           </p>
           <button
             type="button"
             id={cover ? undefined : photoButtonId(item.id)}
-            className="mt-2 rounded-xl border border-border px-3 py-2 font-semibold text-brand"
+            className="mt-2 rounded-xl border border-current px-3 py-2 font-semibold"
             onClick={restart}
           >
             {t("follow.retryMedia")}

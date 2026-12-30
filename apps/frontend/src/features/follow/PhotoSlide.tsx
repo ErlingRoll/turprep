@@ -1,6 +1,7 @@
-import { useContext, useEffect, useRef } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { FollowMedia } from "@turprep/models"
+import { FollowError, type FollowClient } from "./api"
 import { PhotoViewerContext } from "./photo-viewer-context"
 
 export function PhotoSlide({
@@ -8,14 +9,45 @@ export function PhotoSlide({
   url,
   failed,
   onRetry,
+  original,
+  onDenied,
 }: {
   item: FollowMedia
   url: string
   failed: boolean
   onRetry: () => void
+  original?: FollowClient
+  onDenied: () => void
 }) {
   const { t } = useTranslation()
   const viewer = useContext(PhotoViewerContext)!
+  const [full, setFull] = useState<{ preview: string; src: string }>()
+  // Show the already decoded page while fetching the original. A failed
+  // upgrade must not blank a usable image, even on a slow connection.
+  useEffect(() => {
+    if (!original || !url) return
+    const controller = new AbortController()
+    let src = ""
+    async function upgrade(client: FollowClient) {
+      try {
+        const blob = await client.media(item.id, controller.signal, false, () => 4)
+        if (controller.signal.aborted) return
+        src = URL.createObjectURL(blob)
+        const image = new Image()
+        image.src = src
+        await image.decode()
+        if (!controller.signal.aborted) setFull({ preview: url, src })
+      } catch (error) {
+        if (!controller.signal.aborted && error instanceof FollowError && error.status === 403)
+          onDenied()
+      }
+    }
+    void upgrade(original)
+    return () => {
+      controller.abort()
+      if (src) URL.revokeObjectURL(src)
+    }
+  }, [original, item.id, url, onDenied])
   const photo = useRef<HTMLButtonElement>(null)
   const surface = useRef<HTMLDivElement>(null)
 
@@ -87,7 +119,7 @@ export function PhotoSlide({
           <img
             draggable={false}
             alt={item.title || item.caption}
-            src={url}
+            src={full?.preview === url ? full.src : url}
             className="max-h-[100cqh]! min-h-0! max-w-full object-contain"
             onLoad={({ currentTarget: image }) => {
               // Fit the button to the image, excluding the caption and clickable margins.

@@ -213,10 +213,10 @@ export function createFollowRepository() {
       if (error) throw error
       return data
     },
-    async download(key: string) {
+    async download(key: string, signal?: AbortSignal) {
       const { data, error } = await createAnonymousSupabaseClient()
         .storage.from(bucket)
-        .download(key)
+        .download(key, {}, { signal })
       if (error) throw error
       return data
     },

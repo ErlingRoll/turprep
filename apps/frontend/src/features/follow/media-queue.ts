@@ -1,39 +1,55 @@
-// Limit concurrent full-quality downloads even when gradual loading is disabled.
-// Each follower session owns its queue. An unmounted photo gives up its place.
+// Limit protected downloads, even when gradual loading is disabled.
+// Re-evaluate priority at dispatch so a scroll can overtake older prefetches.
+type Job = { start: () => void; priority: () => number }
+
 export function mediaQueue() {
   let available = 4
-  const waiting = new Set<() => void>()
+  const waiting = new Set<Job>()
 
-  async function acquire(signal: AbortSignal) {
+  async function acquire(signal: AbortSignal, priority: Job["priority"]) {
     signal.throwIfAborted()
     if (available) {
       available--
       return
     }
     await new Promise<void>((resolve, reject) => {
+      const job = { start, priority }
       function cancel() {
-        waiting.delete(start)
+        waiting.delete(job)
         reject(signal.reason)
       }
       function start() {
-        waiting.delete(start)
+        waiting.delete(job)
         signal.removeEventListener("abort", cancel)
         resolve()
       }
-      waiting.add(start)
+      waiting.add(job)
       signal.addEventListener("abort", cancel, { once: true })
     })
   }
 
-  return async (signal: AbortSignal, download: (signal: AbortSignal) => Promise<Blob>) => {
-    await acquire(signal)
+  return async (
+    signal: AbortSignal,
+    download: (signal: AbortSignal) => Promise<Blob>,
+    priority = () => 0,
+    timeout = 90000,
+  ) => {
+    await acquire(signal, priority)
     try {
       signal.throwIfAborted()
       // Include the body transfer in the timeout, but not time spent in the queue.
-      return await download(AbortSignal.any([signal, AbortSignal.timeout(90000)]))
+      return await download(AbortSignal.any([signal, AbortSignal.timeout(timeout)]))
     } finally {
-      const next = waiting.values().next().value
-      if (next) next()
+      let next: Job | undefined
+      let best = -1
+      for (const job of waiting) {
+        const score = job.priority()
+        if (score > best) {
+          next = job
+          best = score
+        }
+      }
+      if (next) next.start()
       else available++
     }
   }

@@ -241,6 +241,13 @@ without discussion controls. When no complete layout is available, the reader
 shows a chronological gallery of the published media. The regular Album view
 retains its comments, day controls and publication settings.
 
+Book pages request protected previews up to 1600 pixels on the long edge.
+Fullscreen loads the original over the preview. No new uploads or migration
+are needed. Install the backend's platform-specific Sharp dependencies during
+deployment. The API checks follower access before each preview, shares in-flight
+work and keeps up to 32 MiB of encoded previews per process, keyed by immutable
+storage path. Skipped spreads release pending downloads in gradual loading mode.
+
 Apply `20260808020000_fotofiks_open_first.sql` after the photo book migration.
 In **Fotobok**, turn on **Åpne Fotobok først for følgere** to open a complete,
 published book from the standard follower link for that trip. Other trips and

@@ -563,3 +563,87 @@ test("caption matching ignores ordering, skips missing and ambiguous IDs and det
     changes: [{ before: current[2], after: { title: "Test", caption: "" } }],
   })
 })
+
+test("book previews share downloads, check access on hits and keep the original intact", async () => {
+  const { default: sharp } = await import("sharp")
+  const original = await sharp({
+    create: { width: 3000, height: 1800, channels: 3, background: "teal" },
+  })
+    .jpeg()
+    .withMetadata({ orientation: 6 })
+    .toBuffer()
+  let path = tripId + "/" + photoId + ".jpg"
+  let downloads = 0
+  const client = api({
+    read: async (trip, pass, id) =>
+      trip === tripId && pass === password && id === photoId ? path : null,
+    download: async () => {
+      downloads++
+      return new Blob([new Uint8Array(original)])
+    },
+  })
+  const get = () =>
+    client
+      .get(media + "?preview=book")
+      .set(header, password)
+      .expect("Cache-Control", "private, no-store")
+      .expect("Content-Type", "image/jpeg")
+      .expect(200)
+  const [a, b] = await Promise.all([get(), get()])
+  assert.deepEqual(a.body, b.body)
+  const info = await sharp(a.body).metadata()
+  assert.deepEqual([info.width, info.height], [960, 1600])
+  assert.ok(a.body.length < original.length)
+  await get()
+  await client
+    .get(media + "?preview=book")
+    .set(header, "wrong")
+    .expect(403)
+  assert.equal(downloads, 1)
+  const full = await client.get(media).set(header, password).expect(200)
+  assert.deepEqual(full.body, original)
+  path = tripId + "/" + randomUUID() + ".jpg"
+  await get()
+  assert.equal(downloads, 3)
+})
+
+test("book previews release abandoned work without cancelling another reader", async () => {
+  const { bookPreviews } = await import("./book-preview.js")
+  const active: AbortSignal[] = []
+  const preview = bookPreviews({
+    ...createFollowRepository(),
+    download: async (_key, signal) => {
+      active.push(signal!)
+      return new Promise<Blob>((_, reject) =>
+        signal!.addEventListener("abort", () => reject(signal!.reason), { once: true }),
+      )
+    },
+  })
+  const readers = Array.from({ length: 4 }, () => new AbortController())
+  const requests = ["a", "a", "b", "c"].map((key, i) => preview(key, readers[i].signal))
+  assert.equal(active.length, 2)
+  readers[0].abort()
+  assert.equal(active[0].aborted, false)
+  readers[3].abort()
+  readers[1].abort()
+  readers[2].abort()
+  assert.deepEqual(await Promise.all(requests), [null, null, null, null])
+  assert.equal(active.length, 2)
+  assert.ok(active.every((s) => s.aborted))
+})
+
+test("video and unsupported preview sources fall back to their unchanged files", async () => {
+  let ext = ".mp4"
+  const client = api({
+    read: async () => tripId + "/" + photoId + ext,
+    download: async () => new Blob(["original"]),
+  })
+  for (const suffix of [".mp4", ".jpg"]) {
+    ext = suffix
+    const response = await client
+      .get(media + "?preview=book")
+      .set(header, password)
+      .expect(200)
+    assert.deepEqual(response.body, Buffer.from("original"))
+  }
+})

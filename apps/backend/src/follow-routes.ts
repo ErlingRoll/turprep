@@ -1,3 +1,4 @@
+import { bookPreviews } from "./book-preview.js"
 import { registerDayUploads } from "./day-uploads.js"
 import express, { type Express, type RequestHandler } from "express"
 import { z } from "zod"
@@ -142,6 +143,7 @@ export function registerFollowRoutes(
     settings,
   )
 
+  const preview = bookPreviews(repository)
   const guest = express.Router({ mergeParams: true })
   app.use("/api/follow/:tripId", guest)
   guest.use((req, res, next) => {
@@ -185,6 +187,16 @@ export function registerFollowRoutes(
       .startsWith(tripId + "/")
       .regex(/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|mp4)$/)
       .parse(key)
+    if (res.destroyed) return
+    if (req.query.preview === "book" && !path.endsWith(".mp4")) {
+      const controller = new AbortController()
+      res.once("close", () => controller.abort())
+      const result = await preview(path, controller.signal)
+      if (res.destroyed) return
+      if (!result) return void res.set("Retry-After", "1").sendStatus(503)
+      res.type(result.type).send(result.bytes)
+      return
+    }
     const file = await repository.download(path)
     res.type(
       path.endsWith(".mp4") ? "video/mp4" : path.endsWith(".png") ? "image/png" : "image/jpeg",
